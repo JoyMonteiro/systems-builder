@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Canvas, DIAGRAM_ID } from './components/Canvas/Canvas';
+import { HelpPage } from './components/Help/HelpPage';
 import { ModelBar } from './components/Models/ModelBar';
 import { Inspector } from './components/Side/Inspector';
 import { flaggedIds, type ItemCheck, itemChecks } from './components/Side/itemChecks';
@@ -55,6 +56,7 @@ export default function App() {
   );
   const flagged = useMemo(() => flaggedIds(byItem), [byItem]);
   const [marksHidden, setMarksHidden] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
 
   const exportXmile = () => {
     if (!model) return;
@@ -115,6 +117,14 @@ export default function App() {
             onImport={importModel}
           />
         )}
+        <button
+          type="button"
+          className="ml-auto rounded border px-2 py-1 text-sm hover:bg-slate-100"
+          aria-pressed={showHelp}
+          onClick={() => setShowHelp((v) => !v)}
+        >
+          {showHelp ? 'Close help' : 'Help'}
+        </button>
       </header>
       {storageFailed && (
         <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
@@ -132,7 +142,12 @@ export default function App() {
           systems-builder is open in another tab. Changes here won't be saved — close this tab and use the other one.
         </div>
       )}
-      <main className="flex min-h-0 flex-1">
+      {showHelp && (
+        <main className="min-h-0 flex-1">
+          <HelpPage onClose={() => setShowHelp(false)} />
+        </main>
+      )}
+      <main className={showHelp ? 'hidden' : 'flex min-h-0 flex-1'}>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">
             {hydrated && currentId ? (
