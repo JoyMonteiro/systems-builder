@@ -14,6 +14,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@simlin/engine": "file:vendor/simlin-engine",
     "fast-xml-parser": "^4.5.6",
     "html-to-image": "^1.11.13",
     "react": "^18.3.1",
@@ -29,6 +30,7 @@
     "@types/uuid": "^10.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "binaryen": "^132.0.0",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.26",
@@ -38,6 +40,7 @@
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.60.1",
     "vite": "^6.0.7",
+    "vite-plugin-wasm": "^3.6.0",
     "vitest": "^2.1.9"
   }
 }
