@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { SbModel } from '../../core/model';
 import type { ImportResult } from '../../core/xmile';
+import { xmileExportError } from '../../utils/exportFiles';
 
 export interface ModelBarProps {
   models: SbModel[];
@@ -136,7 +137,15 @@ export function ModelBar(props: ModelBarProps) {
         </button>
       )}
       <span className="mx-1 h-5 border-l" />
-      <button className={btn} disabled={!model} onClick={ok(props.onExportXmile)}>
+      <button
+        className={btn}
+        disabled={!model}
+        onClick={() => {
+          const refused = model && xmileExportError(model);
+          if (refused) setError(refused);
+          else ok(props.onExportXmile)();
+        }}
+      >
         Export XMILE
       </button>
       <button

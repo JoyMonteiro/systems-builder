@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { contentBounds, safeFilename } from './exportFiles';
+import { energyBalance } from '../core/fixtures';
+import { contentBounds, EXPORT_NAME_CLASH, safeFilename, xmileExportError } from './exportFiles';
 
 describe('safeFilename', () => {
   it('replaces illegal characters', () => {
@@ -46,4 +47,20 @@ describe('contentBounds', () => {
       ),
     ).toEqual({ x: 0, y: 0, w: 10, h: 10 });
   });
+});
+
+describe('xmileExportError', () => {
+  it('allows a model with distinct names', () => expect(xmileExportError(energyBalance())).toBeNull());
+  it('refuses two items that share a name', () => {
+    const m = energyBalance();
+    m.parameters[0].name = 'h'; // the stock is H
+    expect(xmileExportError(m)).toBe(EXPORT_NAME_CLASH);
+  });
+  it('refuses an item with no name', () => {
+    const m = energyBalance();
+    m.flows[0].name = '  ';
+    expect(xmileExportError(m)).toBe(EXPORT_NAME_CLASH);
+  });
+  it('says what to do', () =>
+    expect(EXPORT_NAME_CLASH).toBe('Two items share a name, or an item has none. Fix the names before exporting.'));
 });

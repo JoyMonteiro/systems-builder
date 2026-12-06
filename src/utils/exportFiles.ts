@@ -1,4 +1,16 @@
 import { toPng } from 'html-to-image';
+import type { SbModel } from '../core/model';
+import { nameIssues } from '../core/names';
+
+export const EXPORT_NAME_CLASH = 'Two items share a name, or an item has none. Fix the names before exporting.';
+
+/**
+ * Why the model can't be exported as XMILE, or null if it can. The file refers to items by name,
+ * so a shared or empty name would make links and flows point at the wrong item on import.
+ */
+export function xmileExportError(m: SbModel): string | null {
+  return nameIssues(m).length > 0 ? EXPORT_NAME_CLASH : null;
+}
 
 /** Title → a safe file name stem: characters illegal in file names become '_'; empty → 'model'. */
 export function safeFilename(title: string): string {

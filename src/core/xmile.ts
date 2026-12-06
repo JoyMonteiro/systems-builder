@@ -1,7 +1,7 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { v4 as uuid } from 'uuid';
 import type { Flow, FlowEnd, Link, Parameter, Polarity, Position, SbModel, Stock } from './model';
-import { normaliseName } from './names';
+import { normaliseName, stripControl } from './names';
 import { DECIMAL } from './references';
 import { UNIT_TABLE_XML } from './units';
 
@@ -13,7 +13,8 @@ export type ImportResult =
   | { ok: false; reason: 'not-xml' | 'not-ours' | 'invalid'; detail: string };
 
 function esc(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return stripControl(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 const units = (u: string) => (u === '' ? '' : `<units>${esc(u)}</units>`);
@@ -211,7 +212,7 @@ function readModel(root: Node): SbModel {
 
   return {
     id: uuid(),
-    title: text(obj(root.header).name),
+    title: text(obj(root.header).name).trim() || 'Untitled model',
     stocks,
     flows,
     parameters: params,

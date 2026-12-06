@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { XMLValidator } from 'fast-xml-parser';
 import { expect, test } from 'vitest';
 import { energyBalance, reservoir } from './fixtures';
 import type { SbModel } from './model';
@@ -68,4 +69,38 @@ test('structurally unusable files are invalid', () => {
   expect(fromXmile('<xmile><header><vendor>systems-builder</vendor></header></xmile>')).toMatchObject({ ok: false, reason: 'invalid' });
   const x = toXmile(reservoir()).replace(/<inflow>river<\/inflow>/, '<inflow>ghost</inflow>');
   expect(fromXmile(x)).toMatchObject({ ok: false, reason: 'invalid' });
+});
+
+test('control characters XML forbids are dropped, so the file stays valid and round-trips', () => {
+  const m = energyBalance();
+  m.title = 'Energy\u0007 balance';
+  m.stocks[0].name = 'H\u0001'; // links and flows refer to H by name
+  m.flows[0].units = 'W/m^2\u000B';
+  m.parameters[0].equation = '1361\u001F';
+  m.flows[1].equation = 'sigma*(H/C)^4\u0000';
+  const xml = toXmile(m);
+  const illegal = [...xml].filter((c) => c < ' ' && c !== '\t' && c !== '\n' && c !== '\r');
+  expect(illegal).toEqual([]);
+  expect(XMLValidator.validate(xml)).toBe(true);
+  const back = fromXmile(xml);
+  expect(strip(back)).toEqual(strip(energyBalance()));
+});
+
+test('tab and newline, which XML allows, are kept', () => {
+  const m = energyBalance();
+  m.flows[0].equation = 'S/4\t*\n(1-albedo)';
+  const res = fromXmile(toXmile(m));
+  expect(res.ok && res.model.flows[0].equation).toBe('S/4\t*\n(1-albedo)');
+});
+
+test('a file with no title, or an empty one, imports as "Untitled model"', () => {
+  const m = energyBalance();
+  for (const title of ['', '   ']) {
+    m.title = title;
+    const res = fromXmile(toXmile(m));
+    expect(res.ok && res.model.title).toBe('Untitled model');
+  }
+  const noName = toXmile(energyBalance()).replace(/<name>[^<]*<\/name>/, '');
+  const res = fromXmile(noName);
+  expect(res.ok && res.model.title).toBe('Untitled model');
 });

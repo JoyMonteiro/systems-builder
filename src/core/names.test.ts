@@ -6,6 +6,9 @@ test('normaliseName', () => {
   expect(normaliseName(' Heat content ')).toBe('heat_content');
   expect(normaliseName('ice-cover')).toBe('ice_cover');
   expect(normaliseName('2nd box')).toBe('_2nd_box');
+  // Control characters are dropped as the export drops them, so 'ab' and 'a\u0001b' are one name.
+  expect(normaliseName('a\u0001b')).toBe('ab');
+  expect(normaliseName('\u0007')).toBe('');
 });
 
 test('duplicate after normalising is flagged', () => {

@@ -1,7 +1,18 @@
 import type { SbModel } from './model';
 
+// Control characters XML 1.0 forbids (tab, newline and carriage return are allowed).
+// eslint-disable-next-line no-control-regex
+const XML_ILLEGAL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
+
+/** Drop the control characters XML can't hold. The export writes every text through this. */
+export const stripControl = (s: string): string => s.replace(XML_ILLEGAL, '');
+
+/**
+ * The name the engine and the file's references use. Control characters are dropped first, as the
+ * export drops them, so two names that would be written the same are also detected as the same.
+ */
 export function normaliseName(name: string): string {
-  const n = name
+  const n = stripControl(name)
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, '_')
