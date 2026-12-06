@@ -83,7 +83,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
   }, [stored]);
 
   // Esc cancels a half-drawn flow or link, then leaves the tool, then clears the selection.
-  // Delete/Backspace removes the selection (but not while typing in a field).
+  // Delete/Backspace removes the selection (but not while typing in a field or on a focused button).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -93,7 +93,8 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
         if (pending) setPending(null);
         else if (tool !== 'select') setToolState('select');
         else onSelect(null);
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId && t?.tagName !== 'BUTTON') {
+        // Not from a focused button (a toolbar tool just clicked); Esc still works there.
         e.preventDefault();
         useModelStore.getState().remove(selectedId);
         onSelect(null);

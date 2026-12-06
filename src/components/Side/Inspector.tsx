@@ -119,7 +119,8 @@ export function Inspector({ model, selectedId, onUpdate, onLinkPolarity }: Props
       )}
       {emptyEq && <p className="text-sm text-slate-400">no equation yet</p>}
       {issues.map((t, i) => (
-        <IssueNote key={i} text={t} />
+        // Keyed by item and message, so a note opened for one item starts closed for the next.
+        <IssueNote key={`${id}:${i}:${t}`} text={t} />
       ))}
     </section>
   );
