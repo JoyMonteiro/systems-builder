@@ -30,6 +30,11 @@ test('header and sim specs are standard', () => {
   expect(x).toContain('<xmile version="1.0" xmlns="http://docs.oasis-open.org/xmile/ns/XMILE/v1.0">');
 });
 
+test('a flow in the view has its valve x/y, midway between its ends', () => {
+  // energyBalance: absorbed runs from a cloud at (150, 250) into H at (400, 250).
+  expect(toXmile(energyBalance())).toContain('<flow name="absorbed" x="275" y="250"><pts>');
+});
+
 test('round trip keeps the model', () => {
   for (const m of [energyBalance(), reservoir()]) expect(strip(fromXmile(toXmile(m)))).toEqual(strip(m));
 });

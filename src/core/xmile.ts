@@ -38,7 +38,9 @@ export function toXmile(m: SbModel): string {
   for (const f of m.flows) {
     const a = endPos(f.from);
     const b = endPos(f.to);
-    view.push(`<flow name="${esc(f.name)}"><pts><pt x="${a.x}" y="${a.y}"/><pt x="${b.x}" y="${b.y}"/></pts></flow>`);
+    // x/y is the valve, which XMILE requires on a flow (the engine refuses the file without it).
+    const valve = `x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2}"`;
+    view.push(`<flow name="${esc(f.name)}" ${valve}><pts><pt x="${a.x}" y="${a.y}"/><pt x="${b.x}" y="${b.y}"/></pts></flow>`);
   }
   for (const p of m.parameters) view.push(`<aux name="${esc(p.name)}" x="${p.position.x}" y="${p.position.y}"/>`);
   m.links.forEach((l, i) => {
