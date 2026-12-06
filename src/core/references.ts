@@ -5,6 +5,7 @@ export const BUILTINS: ReadonlySet<string> = new Set([
   'min', 'max', 'if', 'then', 'else', 'sin', 'cos', 'tan', 'exp', 'ln', 'log10', 'sqrt', 'abs', 'and', 'or', 'not', 'pi', 'time', 'dt',
 ]);
 
+const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
 const NUMBER = /(?<![A-Za-z0-9_.])(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?/g;
 
 export function identifiers(equation: string): string[] {
@@ -41,8 +42,13 @@ export function referenceIssues(m: SbModel): RefIssue[] {
     if (p.kind !== 'fixed') continue;
     const eq = p.equation.trim();
     if (eq === '') issues.push({ kind: 'empty-equation', targetId: p.id });
-    else if (!Number.isFinite(Number(eq))) issues.push({ kind: 'fixed-not-number', targetId: p.id });
+    else if (!DECIMAL.test(eq) || !Number.isFinite(Number(eq))) issues.push({ kind: 'fixed-not-number', targetId: p.id });
+    for (const l of m.links) if (l.toId === p.id) issues.push({ kind: 'unused-link', targetId: p.id, linkId: l.id });
   }
+  for (const st of m.stocks) {
+    for (const l of m.links) if (l.toId === st.id) issues.push({ kind: 'unused-link', targetId: st.id, linkId: l.id });
+  }
+  const flowIds = new Set(m.flows.map((f) => f.id));
 
   for (const t of targets) {
     if (t.equation.trim() === '') {
@@ -57,10 +63,10 @@ export function referenceIssues(m: SbModel): RefIssue[] {
     }
     const incoming = m.links.filter((l) => l.toId === t.id);
     for (const id of used) {
-      if (!incoming.some((l) => l.fromId === id)) issues.push({ kind: 'unlinked-reference', targetId: t.id, fromId: id });
+      if (flowIds.has(id) || !incoming.some((l) => l.fromId === id)) issues.push({ kind: 'unlinked-reference', targetId: t.id, fromId: id });
     }
     for (const l of incoming) {
-      if (!used.has(l.fromId)) issues.push({ kind: 'unused-link', targetId: t.id, linkId: l.id });
+      if (flowIds.has(l.fromId) || !used.has(l.fromId)) issues.push({ kind: 'unused-link', targetId: t.id, linkId: l.id });
     }
   }
   return issues;

@@ -50,3 +50,22 @@ test('empty equation gives only empty-equation', () => {
   const issues = referenceIssues(m).filter((i) => i.targetId === 'flow-emitted');
   expect(issues).toEqual([{ kind: 'empty-equation', targetId: 'flow-emitted' }]);
 });
+
+test('hex is not a fixed number', () => {
+  const m = energyBalance();
+  m.parameters.find((p) => p.name === 'S')!.equation = '0x10';
+  expect(referenceIssues(m)).toContainEqual({ kind: 'fixed-not-number', targetId: 'param-S' });
+});
+
+test('links into fixed parameters or stocks, or out of flows, are unused', () => {
+  const m = energyBalance();
+  m.links.push(
+    { id: 'l1', fromId: 'param-sigma', toId: 'param-C', polarity: 'unset' },
+    { id: 'l2', fromId: 'param-C', toId: 'stock-H', polarity: 'unset' },
+    { id: 'l3', fromId: 'flow-absorbed', toId: 'flow-emitted', polarity: 'unset' },
+  );
+  const issues = referenceIssues(m);
+  expect(issues).toContainEqual({ kind: 'unused-link', targetId: 'param-C', linkId: 'l1' });
+  expect(issues).toContainEqual({ kind: 'unused-link', targetId: 'stock-H', linkId: 'l2' });
+  expect(issues).toContainEqual({ kind: 'unused-link', targetId: 'flow-emitted', linkId: 'l3' });
+});
