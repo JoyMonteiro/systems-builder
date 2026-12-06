@@ -32,10 +32,16 @@ export default function App() {
     const el = document.getElementById(DIAGRAM_ID);
     if (!model || !el) return;
     // Draw without selection styling or loop isolation: clear them and wait for the repaint.
+    const [savedSelection, savedLoop] = [selectedId, activeLoopId];
     setSelectedId(null);
     setActiveLoopId(null);
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    download(await diagramPng(el), `${safeFilename(model.title)}.png`);
+    try {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      download(await diagramPng(el), `${safeFilename(model.title)}.png`);
+    } finally {
+      setSelectedId(savedSelection);
+      setActiveLoopId(savedLoop);
+    }
   };
 
   // A selection belongs to one model: clear it when the current model changes.

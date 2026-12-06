@@ -147,7 +147,10 @@ export function ModelBar(props: ModelBarProps) {
           setBusy(true);
           props
             .onExportPng()
-            .catch((err: unknown) => console.error('PNG export failed', err))
+            .catch((err: unknown) => {
+              console.error('PNG export failed', err);
+              setError("The picture couldn't be made.");
+            })
             .finally(() => setBusy(false));
         }}
       >
