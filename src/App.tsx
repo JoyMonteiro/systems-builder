@@ -64,7 +64,7 @@ export default function App() {
   };
   const exportPng = async () => {
     const el = document.getElementById(DIAGRAM_ID);
-    if (!model || !el) return;
+    if (!model || !el || showHelp) return;
     // Draw without selection styling, loop isolation or amber marks: clear them and wait for the repaint.
     const [savedSelection, savedLoop] = [selectedId, activeLoopId];
     setSelectedId(null);
@@ -114,6 +114,7 @@ export default function App() {
             onDelete={deleteModel}
             onExportXmile={exportXmile}
             onExportPng={exportPng}
+            exportPngDisabled={showHelp}
             onImport={importModel}
           />
         )}
@@ -121,7 +122,13 @@ export default function App() {
           type="button"
           className="ml-auto rounded border px-2 py-1 text-sm hover:bg-slate-100"
           aria-pressed={showHelp}
-          onClick={() => setShowHelp((v) => !v)}
+          onClick={() => {
+            if (!showHelp) {
+              setSelectedId(null);
+              setActiveLoopId(null);
+            }
+            setShowHelp(!showHelp);
+          }}
         >
           {showHelp ? 'Close help' : 'Help'}
         </button>
@@ -157,6 +164,7 @@ export default function App() {
                 onSelect={setSelectedId}
                 activeLoopId={activeLoopId}
                 flaggedIds={marksHidden ? undefined : flagged}
+                inert={showHelp}
               />
             ) : (
               <div className="flex h-full items-center justify-center text-slate-500">Loading…</div>

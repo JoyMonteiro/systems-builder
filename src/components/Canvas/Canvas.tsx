@@ -34,6 +34,8 @@ interface Props {
   activeLoopId?: string | null;
   /** Items with something to check: each gets a small amber mark. */
   flaggedIds?: ReadonlySet<string>;
+  /** True while the canvas is hidden (help open): its keyboard shortcuts do nothing. */
+  inert?: boolean;
 }
 
 /** Id of the element that holds the whole drawing (for PNG export). */
@@ -55,7 +57,7 @@ function nodeRects(m: SbModel, sizes: Record<string, Size>): Map<string, Rect> {
   return rects;
 }
 
-export function Canvas({ selectedId, onSelect, activeLoopId = null, flaggedIds }: Props) {
+export function Canvas({ selectedId, onSelect, activeLoopId = null, flaggedIds, inert = false }: Props) {
   const stored = useModelStore(current);
   const diagramRef = useRef<HTMLDivElement>(null);
   /** Where the last press landed, in diagram coordinates (link presses arrive without an event). */
@@ -87,6 +89,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null, flaggedIds }
   // Esc cancels a half-drawn flow or link, then leaves the tool, then clears the selection.
   // Delete/Backspace removes the selection (but not while typing in a field or on a focused button).
   useEffect(() => {
+    if (inert) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
@@ -104,7 +107,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null, flaggedIds }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [pending, tool, selectedId, onSelect]);
+  }, [pending, tool, selectedId, onSelect, inert]);
 
   const rects = useMemo(() => (model ? nodeRects(model, sizes) : new Map<string, Rect>()), [model, sizes]);
 

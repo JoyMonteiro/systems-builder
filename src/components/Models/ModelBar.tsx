@@ -12,6 +12,8 @@ export interface ModelBarProps {
   onDelete(id: string): void;
   onExportXmile(): void;
   onExportPng(): Promise<void>;
+  /** True while the diagram isn't shown (the help page is open). */
+  exportPngDisabled?: boolean;
   onImport(xml: string): ImportResult;
 }
 
@@ -150,7 +152,7 @@ export function ModelBar(props: ModelBarProps) {
       </button>
       <button
         className={btn}
-        disabled={!model || busy}
+        disabled={!model || busy || props.exportPngDisabled}
         onClick={() => {
           setError(null);
           setBusy(true);

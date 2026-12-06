@@ -87,7 +87,9 @@ export function HelpPage({ onClose }: Props) {
 
         <Section title="Writing equations">
           <p>
-            Use names as they appear on the diagram, written in lowercase with <Code>_</Code> for spaces. Spaces and
+            Use names as they appear on the diagram, with <Code>_</Code> for spaces. Case doesn't matter:{' '}
+            <Code>H</Code> and <Code>h</Code> are the same name, so the examples here write <Code>H</Code> and{' '}
+            <Code>C</Code>. Spaces and
             hyphens become <Code>_</Code>, any other character that isn't a letter or a digit becomes <Code>_</Code>,
             and a name that starts with a digit gets <Code>_</Code> in front. Greek and other letters are kept. For
             example, “Heat content” is <Code>heat_content</Code>, “2nd box” is <Code>_2nd_box</Code>, and “σ” stays{' '}
@@ -178,15 +180,18 @@ export function HelpPage({ onClose }: Props) {
           />
           <p>
             Units: <Code>H/C</Code> is K, so <Code>k</Code> times a temperature difference is{' '}
-            <Code>1/(K*Year)*K = 1/Year</Code>, the stock's units per Year. Links run from <Code>k</Code>,{' '}
-            <Code>t_ice</Code>, <Code>H</Code>, <Code>C</Code> and <Code>ice</Code> to both flows, and from{' '}
-            <Code>ice</Code> to <Code>albedo</Code>.
+            <Code>1/(K*Year)*K = 1/Year</Code>, the stock's units per Year. Links: from <Code>k</Code>, <Code>t_ice</Code>,{' '}
+            <Code>H</Code>, <Code>C</Code> and <Code>ice</Code> to both flows (<Code>H</Code> → <Code>melting</Code>{' '}
+            same, <Code>H</Code> → <Code>freezing</Code> opposite); from <Code>ice</Code>, <Code>albedo_open</Code>{' '}
+            and <Code>albedo_ice</Code> to <Code>albedo</Code>; and from <Code>albedo</Code> to <Code>absorbed</Code>.
+            <Code>S</Code> and the other links of the energy-balance model stay as they are.
           </p>
           <p>
             The loop: <Code>H</Code> → <Code>melting</Code> (same) → <Code>ice</Code> (a flow out of it: opposite) →{' '}
             <Code>albedo</Code> (same) → <Code>absorbed</Code> (opposite) → <Code>H</Code> (a flow into it: same). Two
             opposites make it <strong>reinforcing</strong>: warmer, less ice, darker surface, warmer still. It runs
-            through two stocks, <Code>H</Code> and <Code>ice</Code>, so the ice lags the temperature.
+            through two stocks, <Code>H</Code> and <Code>ice</Code>, so the ice lags the temperature. Other loops appear in the loop list too, e.g. the balancing
+            loop <Code>ice</Code> → <Code>melting</Code> (same) → <Code>ice</Code> (opposite): more ice, more melting.
           </p>
 
           <h3 className="font-semibold">(b) Ice as a relationship</h3>
@@ -207,7 +212,9 @@ export function HelpPage({ onClose }: Props) {
           <p>
             Units: <Code>t_ice + delta_t - H/C</Code> is K, divided by <Code>delta_t</Code> in K gives{' '}
             <Code>dimensionless</Code>. Links run from <Code>H</Code>, <Code>C</Code>, <Code>t_ice</Code> and{' '}
-            <Code>delta_t</Code> to <Code>ice</Code>, and from <Code>ice</Code> to <Code>albedo</Code>.
+            <Code>delta_t</Code> to <Code>ice</Code>; from <Code>ice</Code>, <Code>albedo_open</Code> and{' '}
+            <Code>albedo_ice</Code> to <Code>albedo</Code>; and from <Code>albedo</Code> to <Code>absorbed</Code>.{' '}
+            <Code>S</Code> and the other links of the energy-balance model stay as they are.
           </p>
           <p>
             The loop: <Code>H</Code> → <Code>ice</Code> (opposite) → <Code>albedo</Code> (same) → <Code>absorbed</Code>{' '}
