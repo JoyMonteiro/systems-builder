@@ -91,8 +91,8 @@ export function HelpPage({ onClose }: Props) {
             <Code>H</Code> and <Code>h</Code> are the same name, so the examples here write <Code>H</Code> and{' '}
             <Code>C</Code>. Spaces and
             hyphens become <Code>_</Code>, any other character that isn't a letter or a digit becomes <Code>_</Code>,
-            and a name that starts with a digit gets <Code>_</Code> in front. Greek and other letters are kept. For
-            example, “Heat content” is <Code>heat_content</Code>, “2nd box” is <Code>_2nd_box</Code>, and “σ” stays{' '}
+            and a name that starts with a digit gets <Code>_</Code> in front. Greek and Latin letters are kept; other
+            scripts may not work in equations yet. For example, “Heat content” is <Code>heat_content</Code>, “2nd box” is <Code>_2nd_box</Code>, and “σ” stays{' '}
             <Code>σ</Code>.
           </p>
           <p>
@@ -143,9 +143,20 @@ export function HelpPage({ onClose }: Props) {
             <Msg>A fixed parameter is a single number.</Msg>
           </p>
           <p>
+            Messages about equations: <Msg>This equation can't be read. Check for a missing bracket or operator.</Msg>{' '}
+            and <Msg>The engine couldn't check this. Check the equation and units.</Msg>
+          </p>
+          <p>
             Before a run, the run panel lists what is missing, e.g. <Msg>Add at least one stock.</Msg>,{' '}
-            <Msg>emitted has no equation yet.</Msg>, <Msg>emitted doesn't fill or drain any stock.</Msg> or{' '}
-            <Msg>albedo is a fixed parameter but isn't a number.</Msg>
+            <Msg>An item has no name.</Msg>, <Msg>Two items are both called albedo.</Msg>,{' '}
+            <Msg>emitted has no equation yet.</Msg>, <Msg>emitted doesn't fill or drain any stock.</Msg>,{' '}
+            <Msg>albedo is a fixed parameter but isn't a number.</Msg>,{' '}
+            <Msg>The time step must be more than zero.</Msg>, <Msg>Stop must be after start.</Msg> or{' '}
+            <Msg>Give the time a unit (e.g. Year).</Msg>
+          </p>
+          <p>
+            If a run fails anyway, the run panel says{' '}
+            <Msg>The model can't run yet. Fix the items marked in amber first.</Msg>
           </p>
           <p>
             In the loop list, <Msg>Sign unknown</Msg> means at least one link in the loop has no polarity yet. Mark
@@ -183,7 +194,7 @@ export function HelpPage({ onClose }: Props) {
             <Code>1/(K*Year)*K = 1/Year</Code>, the stock's units per Year. Links: from <Code>k</Code>, <Code>t_ice</Code>,{' '}
             <Code>H</Code>, <Code>C</Code> and <Code>ice</Code> to both flows (<Code>H</Code> → <Code>melting</Code>{' '}
             same, <Code>H</Code> → <Code>freezing</Code> opposite); from <Code>ice</Code>, <Code>albedo_open</Code>{' '}
-            and <Code>albedo_ice</Code> to <Code>albedo</Code>; and from <Code>albedo</Code> to <Code>absorbed</Code>.
+            and <Code>albedo_ice</Code> to <Code>albedo</Code>; and from <Code>albedo</Code> to <Code>absorbed</Code>.{' '}
             <Code>S</Code> and the other links of the energy-balance model stay as they are.
           </p>
           <p>

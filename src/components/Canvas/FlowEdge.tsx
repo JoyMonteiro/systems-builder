@@ -69,6 +69,7 @@ export function FlowEdge({ flow, shape, clouds, selected, dimmed = false, flagge
         cy={shape.valve.y}
         r={VALVE_R}
         fill={flagged ? MARK_COLOUR : '#fff'}
+        role={flagged ? 'img' : undefined}
         aria-label={flagged ? 'Something to check' : undefined}
         stroke={colour}
         strokeWidth={2}
