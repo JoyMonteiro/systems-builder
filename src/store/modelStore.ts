@@ -1,0 +1,234 @@
+import { v4 as uuid } from 'uuid';
+import { create } from 'zustand';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import {
+  emptyModel,
+  type Flow,
+  type FlowEnd,
+  type Parameter,
+  type ParameterKind,
+  type Polarity,
+  type Position,
+  type SbModel,
+  type SimSpec,
+  type Stock,
+} from '../core/model';
+import { normaliseName } from '../core/names';
+import { fromXmile, type ImportResult } from '../core/xmile';
+import { idbStorage } from '../utils/idbStorage';
+
+export interface ModelState {
+  models: SbModel[];
+  currentId: string | null;
+  newModel(title?: string): string;
+  selectModel(id: string): void;
+  renameModel(id: string, title: string): void;
+  deleteModel(id: string): void;
+  importModel(xml: string): ImportResult;
+  addStock(p: Position): string;
+  addParameter(p: Position, kind: ParameterKind): string;
+  addFlow(from: FlowEnd, to: FlowEnd): string | null;
+  addLink(fromId: string, toId: string): string | null;
+  update(id: string, patch: Partial<Stock & Flow & Parameter>): void;
+  setLinkPolarity(id: string, p: Polarity): void;
+  cycleLinkPolarity(id: string): void;
+  move(id: string, p: Position): void;
+  remove(id: string): void;
+  setSim(patch: Partial<SimSpec>): void;
+}
+
+export const current = (s: ModelState): SbModel | null => s.models.find((m) => m.id === s.currentId) ?? null;
+
+// In environments without IndexedDB (node tests) fall back to a no-op storage.
+const noStorage: StateStorage = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
+
+function uniqueName(m: SbModel, base: string): string {
+  const used = new Set([...m.stocks, ...m.flows, ...m.parameters].map((n) => normaliseName(n.name)));
+  let n = 1;
+  while (used.has(normaliseName(`${base} ${n}`))) n += 1;
+  return `${base} ${n}`;
+}
+
+function pick<T extends object>(patch: object, keys: (keyof T)[]): Partial<T> {
+  const out: Partial<T> = {};
+  for (const k of keys) {
+    if (k in patch) (out as Record<string, unknown>)[k as string] = (patch as Record<string, unknown>)[k as string];
+  }
+  return out;
+}
+
+const STOCK_KEYS: (keyof Stock)[] = ['name', 'units', 'initial', 'position'];
+const FLOW_KEYS: (keyof Flow)[] = ['name', 'units', 'equation', 'from', 'to'];
+const PARAM_KEYS: (keyof Parameter)[] = ['name', 'units', 'kind', 'equation', 'position'];
+const NEXT_POLARITY: Record<Polarity, Polarity> = { unset: 'same', same: 'opposite', opposite: 'unset' };
+
+export const useModelStore = create<ModelState>()(
+  persist(
+    (set, get) => {
+      // Apply fn to the current model; stamps updatedAt. Returns false if there is no current model.
+      const edit = (fn: (m: SbModel) => SbModel | null): boolean => {
+        const m = current(get());
+        if (!m) return false;
+        const next = fn(m);
+        if (!next) return false;
+        const stamped = { ...next, updatedAt: new Date().toISOString() };
+        set({ models: get().models.map((x) => (x.id === m.id ? stamped : x)) });
+        return true;
+      };
+
+      return {
+        models: [],
+        currentId: null,
+
+        newModel(title = 'Untitled model') {
+          const m = emptyModel(title);
+          set((s) => ({ models: [...s.models, m], currentId: s.currentId ?? m.id }));
+          return m.id;
+        },
+        selectModel(id) {
+          if (get().models.some((m) => m.id === id)) set({ currentId: id });
+        },
+        renameModel(id, title) {
+          set((s) => ({
+            models: s.models.map((m) => (m.id === id ? { ...m, title, updatedAt: new Date().toISOString() } : m)),
+          }));
+        },
+        deleteModel(id) {
+          set((s) => {
+            const models = s.models.filter((m) => m.id !== id);
+            const currentId = s.currentId === id ? (models[0]?.id ?? null) : s.currentId;
+            return { models, currentId };
+          });
+        },
+        importModel(xml) {
+          const res = fromXmile(xml);
+          if (res.ok) set((s) => ({ models: [...s.models, res.model], currentId: res.model.id }));
+          return res;
+        },
+
+        addStock(position) {
+          const id = uuid();
+          edit((m) => ({
+            ...m,
+            stocks: [...m.stocks, { id, name: uniqueName(m, 'Stock'), units: '', initial: '', position }],
+          }));
+          return id;
+        },
+        addParameter(position, kind) {
+          const id = uuid();
+          edit((m) => ({
+            ...m,
+            parameters: [...m.parameters, { id, name: uniqueName(m, 'Parameter'), units: '', kind, equation: '', position }],
+          }));
+          return id;
+        },
+        addFlow(from, to) {
+          const id = uuid();
+          const ok = edit((m) => {
+            if (from.kind === 'cloud' && to.kind === 'cloud') return null;
+            if (from.kind === 'stock' && to.kind === 'stock' && from.stockId === to.stockId) return null;
+            for (const e of [from, to]) {
+              if (e.kind === 'stock' && !m.stocks.some((st) => st.id === e.stockId)) return null;
+            }
+            return { ...m, flows: [...m.flows, { id, name: uniqueName(m, 'Flow'), units: '', equation: '', from, to }] };
+          });
+          return ok ? id : null;
+        },
+        addLink(fromId, toId) {
+          const id = uuid();
+          const ok = edit((m) => {
+            if (fromId === toId) return null;
+            const fromOk = m.stocks.some((x) => x.id === fromId) || m.parameters.some((x) => x.id === fromId);
+            const toOk =
+              m.flows.some((x) => x.id === toId) || m.parameters.some((x) => x.id === toId && x.kind === 'relationship');
+            if (!fromOk || !toOk) return null;
+            if (m.links.some((l) => l.fromId === fromId && l.toId === toId)) return null;
+            return { ...m, links: [...m.links, { id, fromId, toId, polarity: 'unset' }] };
+          });
+          return ok ? id : null;
+        },
+
+        update(id, patch) {
+          edit((m) => {
+            if (m.stocks.some((x) => x.id === id)) {
+              const p = pick<Stock>(patch, STOCK_KEYS);
+              return { ...m, stocks: m.stocks.map((x) => (x.id === id ? { ...x, ...p } : x)) };
+            }
+            if (m.flows.some((x) => x.id === id)) {
+              const p = pick<Flow>(patch, FLOW_KEYS);
+              return { ...m, flows: m.flows.map((x) => (x.id === id ? { ...x, ...p } : x)) };
+            }
+            if (m.parameters.some((x) => x.id === id)) {
+              const p = pick<Parameter>(patch, PARAM_KEYS);
+              return { ...m, parameters: m.parameters.map((x) => (x.id === id ? { ...x, ...p } : x)) };
+            }
+            return null;
+          });
+        },
+        setLinkPolarity(id, polarity) {
+          edit((m) =>
+            m.links.some((l) => l.id === id)
+              ? { ...m, links: m.links.map((l) => (l.id === id ? { ...l, polarity } : l)) }
+              : null,
+          );
+        },
+        cycleLinkPolarity(id) {
+          edit((m) =>
+            m.links.some((l) => l.id === id)
+              ? { ...m, links: m.links.map((l) => (l.id === id ? { ...l, polarity: NEXT_POLARITY[l.polarity] } : l)) }
+              : null,
+          );
+        },
+        move(id, position) {
+          edit((m) => {
+            const end = /^(.*):(from|to)$/.exec(id);
+            if (end) {
+              const [, flowId, side] = end as unknown as [string, string, 'from' | 'to'];
+              const f = m.flows.find((x) => x.id === flowId);
+              if (!f || f[side].kind !== 'cloud') return null;
+              return { ...m, flows: m.flows.map((x) => (x.id === flowId ? { ...x, [side]: { kind: 'cloud', position } } : x)) };
+            }
+            if (m.stocks.some((x) => x.id === id)) {
+              return { ...m, stocks: m.stocks.map((x) => (x.id === id ? { ...x, position } : x)) };
+            }
+            if (m.parameters.some((x) => x.id === id)) {
+              return { ...m, parameters: m.parameters.map((x) => (x.id === id ? { ...x, position } : x)) };
+            }
+            return null;
+          });
+        },
+        remove(id) {
+          edit((m) => {
+            const links = m.links.filter((l) => l.fromId !== id && l.toId !== id);
+            const stock = m.stocks.find((x) => x.id === id);
+            if (stock) {
+              const free = (e: FlowEnd): FlowEnd =>
+                e.kind === 'stock' && e.stockId === id ? { kind: 'cloud', position: { ...stock.position } } : e;
+              return {
+                ...m,
+                stocks: m.stocks.filter((x) => x.id !== id),
+                flows: m.flows.map((f) => ({ ...f, from: free(f.from), to: free(f.to) })),
+                links,
+              };
+            }
+            if (m.flows.some((x) => x.id === id)) return { ...m, flows: m.flows.filter((x) => x.id !== id), links };
+            if (m.parameters.some((x) => x.id === id)) {
+              return { ...m, parameters: m.parameters.filter((x) => x.id !== id), links };
+            }
+            if (m.links.some((l) => l.id === id)) return { ...m, links: m.links.filter((l) => l.id !== id) };
+            return null;
+          });
+        },
+        setSim(patch) {
+          edit((m) => ({ ...m, sim: { ...m.sim, ...patch } }));
+        },
+      };
+    },
+    {
+      name: 'systems-builder',
+      version: 1,
+      storage: createJSONStorage(() => (typeof indexedDB === 'undefined' ? noStorage : idbStorage)),
+      partialize: (s) => ({ models: s.models, currentId: s.currentId }),
+    },
+  ),
+);
