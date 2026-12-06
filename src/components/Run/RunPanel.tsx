@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ModelEngine, RunResult } from '../../core/engine';
+import type { ModelEngine } from '../../core/engine';
 import type { SbModel, SimSpec } from '../../core/model';
-import { normaliseName } from '../../core/names';
 import { runBlockers } from '../../core/runnable';
 import { formatUnits } from '../../core/units';
 import { useModelStore } from '../../store/modelStore';
+import { type RunSnapshot, stockSignature } from './chartSpec';
 import { COLOURS } from './colours';
 import { RunChart } from './RunChart';
 import { finalValues } from './finalValues';
@@ -40,8 +40,6 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
   );
 }
 
-const stockSignature = (m: SbModel) => m.stocks.map((s) => `${s.id}:${normaliseName(s.name)}`).join('|');
-
 interface Props {
   model: SbModel;
   engine: ModelEngine | null;
@@ -53,9 +51,8 @@ export function RunPanel({ model, engine, engineFailed }: Props) {
   const setSim = useModelStore((s) => s.setSim);
   const sim = (patch: Partial<SimSpec>) => setSim(patch);
   const blockers = useMemo(() => runBlockers(model), [model]);
-  const [result, setResult] = useState<RunResult | null>(null);
-  const [previous, setPrevious] = useState<RunResult | null>(null);
-  const [runSig, setRunSig] = useState('');
+  const [run, setRun] = useState<RunSnapshot | null>(null);
+  const [previous, setPrevious] = useState<RunSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -69,18 +66,18 @@ export function RunPanel({ model, engine, engineFailed }: Props) {
 
   // A stock renamed, added or removed: the previous run's lines would be mislabelled, so drop it.
   const sig = stockSignature(model);
-  if (previous && sig !== runSig) setPrevious(null);
+  if (previous && sig !== stockSignature(previous.model)) setPrevious(null);
 
-  const run = async () => {
+  const startRun = async () => {
     if (!engine) return;
+    const m = model; // the exact model run; the run is drawn with it, never with later edits
     setRunning(true);
     setError(null);
     try {
-      const r = await engine.run(model);
+      const result = await engine.run(m);
       if (!live.current) return;
-      setPrevious(result && runSig === sig ? result : null);
-      setResult(r);
-      setRunSig(sig);
+      setPrevious(run && stockSignature(run.model) === stockSignature(m) ? run : null);
+      setRun({ result, model: m });
     } catch (e) {
       if (live.current) setError(e instanceof Error ? e.message : 'The model could not run.');
     } finally {
@@ -112,7 +109,7 @@ export function RunPanel({ model, engine, engineFailed }: Props) {
         <button
           className="rounded bg-blue-600 px-3 py-1 text-white disabled:bg-slate-300"
           disabled={!canRun}
-          onClick={run}
+          onClick={startRun}
         >
           {running ? 'Running…' : 'Run'}
         </button>
@@ -130,14 +127,15 @@ export function RunPanel({ model, engine, engineFailed }: Props) {
           {error}
         </p>
       )}
-      {result && (
+      {run && run.model !== model && <p className="text-xs text-slate-500">The model has changed since this run.</p>}
+      {run && (
         <div className="flex min-h-0 flex-1 gap-3">
           <div className="min-w-0 flex-1">
-            <RunChart model={model} result={result} previous={previous} hidden={hidden} />
+            <RunChart run={run} previous={previous} hidden={hidden} />
           </div>
           <div className="w-56 shrink-0 space-y-2 overflow-y-auto">
             <div className="space-y-1">
-              {model.stocks.map((s, i) => (
+              {run.model.stocks.map((s, i) => (
                 <label key={s.id} className="flex items-center gap-1">
                   <input
                     type="checkbox"
@@ -157,7 +155,7 @@ export function RunPanel({ model, engine, engineFailed }: Props) {
             <table className="w-full text-xs">
               <caption className="text-left font-semibold">Final values</caption>
               <tbody>
-                {finalValues(result, model).map((r) => (
+                {finalValues(run.result, run.model).map((r) => (
                   <tr key={r.name}>
                     <td className="pr-2">{r.name}</td>
                     <td className="pr-2 text-right">{r.value}</td>
