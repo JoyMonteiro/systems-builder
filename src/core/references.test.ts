@@ -1,0 +1,52 @@
+import { expect, test } from 'vitest';
+import { identifiers, referenceIssues } from './references';
+import { energyBalance, reservoir } from './fixtures';
+
+test('identifiers', () => {
+  expect(identifiers('sigma*(H/C)^4 + MAX(0, x_1) - 3e-2')).toEqual(['sigma', 'h', 'c', 'x_1']);
+  expect(identifiers('a + .5*a')).toEqual(['a']);
+});
+
+test('fixture has no reference issues', () => {
+  expect(referenceIssues(energyBalance())).toEqual([]);
+  expect(referenceIssues(reservoir())).toEqual([]);
+});
+
+test('use without a link', () => {
+  const m = energyBalance();
+  m.links = m.links.filter((l) => l.id !== 'link-C-emitted');
+  expect(referenceIssues(m)).toContainEqual({ kind: 'unlinked-reference', targetId: 'flow-emitted', fromId: 'param-C' });
+});
+
+test('link without a use', () => {
+  const m = energyBalance({ emitted: 'sigma*H^4' });
+  expect(referenceIssues(m)).toContainEqual({ kind: 'unused-link', targetId: 'flow-emitted', linkId: 'link-C-emitted' });
+});
+
+test('renamed parameter leaves the equation flagged, not rewritten', () => {
+  const m = energyBalance();
+  m.parameters.find((p) => p.name === 'sigma')!.name = 'stefan';
+  expect(m.flows.find((f) => f.name === 'emitted')!.equation).toBe('sigma*(H/C)^4');
+  expect(referenceIssues(m)).toContainEqual({ kind: 'unknown-name', targetId: 'flow-emitted', name: 'sigma' });
+});
+
+test('fixed parameter must be a number', () => {
+  const m = energyBalance();
+  m.parameters.find((p) => p.name === 'S')!.equation = 'abc';
+  m.parameters.find((p) => p.name === 'C')!.equation = '';
+  const issues = referenceIssues(m);
+  expect(issues).toContainEqual({ kind: 'fixed-not-number', targetId: 'param-S' });
+  expect(issues).toContainEqual({ kind: 'empty-equation', targetId: 'param-C' });
+  expect(issues).not.toContainEqual({ kind: 'fixed-not-number', targetId: 'param-C' });
+});
+
+test('stock initial: unknown names only, no link needed', () => {
+  expect(referenceIssues(energyBalance({ initial: 'C*T0' }))).toEqual([]);
+  expect(referenceIssues(energyBalance({ initial: 'C*Tx' }))).toEqual([{ kind: 'unknown-name', targetId: 'stock-H', name: 'tx' }]);
+});
+
+test('empty equation gives only empty-equation', () => {
+  const m = energyBalance({ emitted: '  ' });
+  const issues = referenceIssues(m).filter((i) => i.targetId === 'flow-emitted');
+  expect(issues).toEqual([{ kind: 'empty-equation', targetId: 'flow-emitted' }]);
+});
