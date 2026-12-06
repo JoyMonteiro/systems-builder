@@ -3,6 +3,7 @@ import { Canvas, DIAGRAM_ID } from './components/Canvas/Canvas';
 import { ModelBar } from './components/Models/ModelBar';
 import { Inspector } from './components/Side/Inspector';
 import { flaggedIds, type ItemCheck, itemChecks } from './components/Side/itemChecks';
+import { RunPanel } from './components/Run/RunPanel';
 import { LoopList } from './components/Side/LoopList';
 import { useChecks } from './components/Side/useChecks';
 import type { ModelEngine } from './core/engine';
@@ -132,17 +133,24 @@ export default function App() {
         </div>
       )}
       <main className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1">
-          {hydrated && currentId ? (
-            <Canvas
-              key={currentId}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              activeLoopId={activeLoopId}
-              flaggedIds={marksHidden ? undefined : flagged}
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center text-slate-500">Loading…</div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1">
+            {hydrated && currentId ? (
+              <Canvas
+                key={currentId}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                activeLoopId={activeLoopId}
+                flaggedIds={marksHidden ? undefined : flagged}
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center text-slate-500">Loading…</div>
+            )}
+          </div>
+          {hydrated && model && (
+            <section className="h-80 shrink-0 border-t">
+              <RunPanel key={model.id} model={model} engine={engine} engineFailed={engineFailed} />
+            </section>
           )}
         </div>
         {hydrated && model && (
