@@ -11,6 +11,7 @@ export interface GraphArrow {
   dimmed: boolean;
   showBadge: boolean;
   pulse: boolean;             // amber pulse for unset (systems/CLD)
+  marker?: string;            // id of a marker (e.g. from extraDefs) for the unselected arrow's end
 }
 
 export interface GraphLoopRing {
@@ -42,7 +43,7 @@ const polaritySymbol = (p: GraphArrow['polarity']) =>
   p === 'same' ? '+' : p === 'opposite' ? '−' : '?';
 
 export function GraphArrowsLayer({
-  arrows, loops = [], onSelectArrow, onCycleArrowPolarity, onDeleteArrow, onHoverLoop, onSelectLoop,
+  arrows, loops = [], onSelectArrow, onCycleArrowPolarity, onDeleteArrow, onHoverLoop, onSelectLoop, extraDefs,
 }: Props) {
   return (
     <svg className="pointer-events-none absolute inset-0 w-full h-full"
@@ -54,6 +55,7 @@ export function GraphArrowsLayer({
         <marker id="arrowhead-sel" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
           <path d="M0,0 L8,4 L0,8 Z" fill="#1565C0" />
         </marker>
+        {extraDefs}
         <style>{`
           @keyframes softPulse { 0%{stroke-opacity:.3;stroke-width:6px}50%{stroke-opacity:.7;stroke-width:10px}100%{stroke-opacity:.3;stroke-width:6px} }
           .pulse-link { animation: softPulse 2s infinite ease-in-out; }
@@ -84,7 +86,7 @@ export function GraphArrowsLayer({
                 onPointerDown={(e) => { e.stopPropagation(); onSelectArrow?.(a.id); }} />
           <path d={a.d} fill="none" stroke={a.selected ? '#1565C0' : '#555555'}
                 strokeWidth={a.selected ? 3.5 : 2}
-                markerEnd={`url(#${a.selected ? 'arrowhead-sel' : 'arrowhead'})`} />
+                markerEnd={`url(#${a.selected ? 'arrowhead-sel' : (a.marker ?? 'arrowhead')})`} />
           {a.showBadge && (
             <g className="pointer-events-auto cursor-pointer"
                onPointerDown={(e) => { e.stopPropagation(); onCycleArrowPolarity?.(a.id); }}>

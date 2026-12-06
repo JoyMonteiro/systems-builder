@@ -15,7 +15,7 @@ export interface ArrowPath {
 }
 
 /** Point where the ray from a rect's centre toward (tx,ty) crosses its border. */
-function edgePoint(r: Rect, tx: number, ty: number) {
+export function edgePoint(r: Rect, tx: number, ty: number) {
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
   const dx = tx - cx;
