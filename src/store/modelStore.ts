@@ -22,6 +22,8 @@ export interface ModelState {
   currentId: string | null;
   /** True once reading saved models has finished, whether it worked or failed. Not persisted. */
   hydrated: boolean;
+  /** True when reading saved models failed; nothing is saved for the rest of the session. Not persisted. */
+  storageFailed: boolean;
   newModel(title?: string): string;
   selectModel(id: string): void;
   renameModel(id: string, title: string): void;
@@ -64,7 +66,7 @@ const FLOW_KEYS: (keyof Flow)[] = ['name', 'units', 'equation', 'from', 'to'];
 const PARAM_KEYS: (keyof Parameter)[] = ['name', 'units', 'kind', 'equation', 'position'];
 // Set from inside the store creator (which runs before hydration starts), so the
 // rehydration callback can end hydration even when reading storage failed.
-let markHydrated: () => void = () => undefined;
+let endHydration: (readFailed: boolean) => void = () => undefined;
 
 /** How far from a deleted stock's position its freed flow ends land: inflow ends left, outflow ends right. */
 export const FREED_CLOUD_OFFSET = 60;
@@ -73,8 +75,13 @@ const NEXT_POLARITY: Record<Polarity, Polarity> = { unset: 'same', same: 'opposi
 
 export const useModelStore = create<ModelState>()(
   persist(
-    (set, get) => {
-      markHydrated = () => set({ hydrated: true });
+    (set, get, api) => {
+      endHydration = (readFailed) => {
+        // After a failed read, stop saving for the session: the saved models may be intact (a
+        // passing IndexedDB error), and writing this session's fresh state would overwrite them.
+        if (readFailed) api.persist.setOptions({ storage: createJSONStorage(() => noStorage) });
+        set({ hydrated: true, storageFailed: readFailed });
+      };
       // Apply fn to the current model; stamps updatedAt. Returns false if there is no current model.
       const edit = (fn: (m: SbModel) => SbModel | null): boolean => {
         const m = current(get());
@@ -90,6 +97,7 @@ export const useModelStore = create<ModelState>()(
         models: [],
         currentId: null,
         hydrated: false,
+        storageFailed: false,
 
         newModel(title = 'Untitled model') {
           const m = emptyModel(title);
@@ -247,7 +255,7 @@ export const useModelStore = create<ModelState>()(
       // ending hydration here means the app never waits for ever on unreadable storage.
       onRehydrateStorage: () => (_state, error) => {
         if (error) console.error('Could not read saved models', error);
-        markHydrated();
+        endHydration(!!error);
       },
     },
   ),

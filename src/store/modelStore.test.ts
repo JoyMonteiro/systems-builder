@@ -165,6 +165,7 @@ test('model lifecycle', () => {
 describe('hydration', () => {
   afterEach(() => {
     useModelStore.persist.setOptions({ storage: createJSONStorage(() => memoryStorage) });
+    useModelStore.setState({ storageFailed: false });
   });
   const failing = (getItem: StateStorage['getItem']): StateStorage => ({ ...memoryStorage, getItem });
 
@@ -181,6 +182,28 @@ describe('hydration', () => {
     expect(get().hydrated).toBe(true);
     expect(useModelStore.persist.hasHydrated()).toBe(false); // zustand's own flag stays false, hence ours
     err.mockRestore();
+  });
+  test('after a failed read, edits are not saved (so the saved models survive)', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const setItem = vi.fn();
+    useModelStore.persist.setOptions({
+      storage: createJSONStorage(() => ({ ...failing(() => Promise.reject(new Error('no idb'))), setItem })),
+    });
+    await useModelStore.persist.rehydrate();
+    expect(get().storageFailed).toBe(true);
+    setItem.mockClear();
+    get().newModel();
+    get().addStock(p);
+    expect(setItem).not.toHaveBeenCalled();
+    err.mockRestore();
+  });
+  test('after a good read, edits are saved', async () => {
+    const setItem = vi.fn();
+    useModelStore.persist.setOptions({ storage: createJSONStorage(() => ({ ...memoryStorage, setItem })) });
+    await useModelStore.persist.rehydrate();
+    expect(get().storageFailed).toBe(false);
+    get().addStock(p);
+    expect(setItem).toHaveBeenCalled();
   });
   test('ends even when the saved text is not JSON', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);

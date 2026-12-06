@@ -5,6 +5,7 @@ import { useModelStore } from './store/modelStore';
 export default function App() {
   const hydrated = useModelStore((s) => s.hydrated);
   const currentId = useModelStore((s) => s.currentId);
+  const storageFailed = useModelStore((s) => s.storageFailed);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeLoopId] = useState<string | null>(null);
 
@@ -27,6 +28,12 @@ export default function App() {
   return (
     <div className="flex h-screen flex-col">
       <header className="border-b px-4 py-2 font-semibold">systems-builder</header>
+      {storageFailed && (
+        <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          Your saved models couldn't be read, so nothing you do now will be saved. Export your work as XMILE before
+          closing.
+        </div>
+      )}
       <main className="min-h-0 flex-1">
         {hydrated && currentId ? (
           <Canvas key={currentId} selectedId={selectedId} onSelect={setSelectedId} activeLoopId={activeLoopId} />
