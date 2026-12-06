@@ -12,6 +12,8 @@ export default function App() {
   const hydrated = useModelStore((s) => s.hydrated);
   const currentId = useModelStore((s) => s.currentId);
   const storageFailed = useModelStore((s) => s.storageFailed);
+  const saveFailed = useModelStore((s) => s.saveFailed);
+  const otherTab = useModelStore((s) => s.otherTab);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeLoopId, setActiveLoopId] = useState<string | null>(null);
   const model = useModelStore(current);
@@ -86,6 +88,16 @@ export default function App() {
         <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
           Your saved models couldn't be read, so nothing you do now will be saved. Export your work as XMILE before
           closing.
+        </div>
+      )}
+      {saveFailed && (
+        <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          Your work couldn't be saved. Export your work as XMILE before closing.
+        </div>
+      )}
+      {otherTab && (
+        <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          systems-builder is open in another tab. Changes here won't be saved — close this tab and use the other one.
         </div>
       )}
       <main className="flex min-h-0 flex-1">

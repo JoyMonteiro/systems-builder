@@ -1,6 +1,6 @@
 import { v4 as uuid } from 'uuid';
 import { create } from 'zustand';
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, persist, type PersistStorage, type StateStorage } from 'zustand/middleware';
 import {
   emptyModel,
   type Flow,
@@ -16,6 +16,8 @@ import {
 import { normaliseName } from '../core/names';
 import { fromXmile, type ImportResult } from '../core/xmile';
 import { idbStorage } from '../utils/idbStorage';
+import { readOnly, reportWrites } from '../utils/persistGuards';
+import { browserLocks, claimWriterLock, type LockRequester } from '../utils/tabLock';
 
 export interface ModelState {
   models: SbModel[];
@@ -24,6 +26,10 @@ export interface ModelState {
   hydrated: boolean;
   /** True when reading saved models failed; nothing is saved for the rest of the session. Not persisted. */
   storageFailed: boolean;
+  /** True when the last save failed (quota, private browsing, a blocked database). Not persisted. */
+  saveFailed: boolean;
+  /** True when another tab is the one that saves, so this tab saves nothing. Not persisted. */
+  otherTab: boolean;
   newModel(title?: string): string;
   selectModel(id: string): void;
   renameModel(id: string, title: string): void;
@@ -46,6 +52,9 @@ export const current = (s: ModelState): SbModel | null => s.models.find((m) => m
 // In environments without IndexedDB (node tests) fall back to a no-op storage.
 const noStorage: StateStorage = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
 
+/** What is saved: the models and which one is open. */
+type Saved = Pick<ModelState, 'models' | 'currentId'>;
+
 function uniqueName(m: SbModel, base: string): string {
   const used = new Set([...m.stocks, ...m.flows, ...m.parameters].map((n) => normaliseName(n.name)));
   let n = 1;
@@ -67,6 +76,13 @@ const PARAM_KEYS: (keyof Parameter)[] = ['name', 'units', 'kind', 'equation', 'p
 // Set from inside the store creator (which runs before hydration starts), so the
 // rehydration callback can end hydration even when reading storage failed.
 let endHydration: (readFailed: boolean) => void = () => undefined;
+// Set from inside the store creator too; called with the outcome of every save.
+let reportSave: (error: unknown) => void = () => undefined;
+
+/** The storage saved models go through: JSON on top of `inner`, with every save's outcome reported. */
+export function savedModelsStorage(inner: StateStorage): PersistStorage<Saved> {
+  return reportWrites(createJSONStorage<Saved>(() => inner)!, (error) => reportSave(error));
+}
 
 /** How far from a deleted stock's position its freed flow ends land: inflow ends left, outflow ends right. */
 export const FREED_CLOUD_OFFSET = 60;
@@ -81,6 +97,15 @@ export const useModelStore = create<ModelState>()(
         // passing IndexedDB error), and writing this session's fresh state would overwrite them.
         if (readFailed) api.persist.setOptions({ storage: createJSONStorage(() => noStorage) });
         set({ hydrated: true, storageFailed: readFailed });
+      };
+      reportSave = (error) => {
+        // Only flip the flag on a change: each set triggers another save, which would fail again.
+        if (error) {
+          console.error('Could not save models', error);
+          if (!get().saveFailed) set({ saveFailed: true });
+        } else if (get().saveFailed) {
+          set({ saveFailed: false }); // a later save worked, and each save writes everything
+        }
       };
       // Apply fn to the current model; stamps updatedAt. Returns false if there is no current model.
       const edit = (fn: (m: SbModel) => SbModel | null): boolean => {
@@ -98,6 +123,8 @@ export const useModelStore = create<ModelState>()(
         currentId: null,
         hydrated: false,
         storageFailed: false,
+        saveFailed: false,
+        otherTab: false,
 
         newModel(title = 'Untitled model') {
           const m = emptyModel(title);
@@ -249,8 +276,14 @@ export const useModelStore = create<ModelState>()(
     {
       name: 'systems-builder',
       version: 1,
-      storage: createJSONStorage(() => (typeof indexedDB === 'undefined' ? noStorage : idbStorage)),
-      partialize: (s) => ({ models: s.models, currentId: s.currentId }),
+      storage: savedModelsStorage(typeof indexedDB === 'undefined' ? noStorage : idbStorage),
+      partialize: (s): Saved => ({ models: s.models, currentId: s.currentId }),
+      // Without a migrate, zustand drops saved state whose version differs, and the next save then
+      // erases every model. The saved shape has not changed since version 0, so pass it through.
+      // When it does change, transform the old shape here.
+      migrate: (persisted) => persisted as Saved,
+      // Hydration waits for startPersistence, which first settles whether this tab may save.
+      skipHydration: true,
       // zustand calls this on success and on failure (a failed read never sets hasHydrated), so
       // ending hydration here means the app never waits for ever on unreadable storage.
       onRehydrateStorage: () => (_state, error) => {
@@ -260,3 +293,17 @@ export const useModelStore = create<ModelState>()(
     },
   ),
 );
+
+/**
+ * Read the saved models, once this tab knows whether it may save. Call once at start-up.
+ * If another tab holds the lock, this tab still reads (and lets the student look, edit and export)
+ * but writes nothing, from before hydration on: not even a migrated copy of what it read.
+ */
+export async function startPersistence(locks: LockRequester | undefined = browserLocks()): Promise<void> {
+  if ((await claimWriterLock(locks)) === 'reader') {
+    const { storage } = useModelStore.persist.getOptions();
+    if (storage) useModelStore.persist.setOptions({ storage: readOnly(storage) });
+    useModelStore.setState({ otherTab: true });
+  }
+  await useModelStore.persist.rehydrate();
+}
