@@ -1,0 +1,70 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { energyBalance, reservoir } from './fixtures';
+import type { SbModel } from './model';
+import { fromXmile, toXmile, type ImportResult } from './xmile';
+
+function strip(r: SbModel | ImportResult) {
+  const m = 'ok' in r ? (r.ok ? r.model : (() => { throw new Error(r.detail); })()) : r;
+  const name = (id: string) => [...m.stocks, ...m.flows, ...m.parameters].find((n) => n.id === id)?.name ?? `?${id}`;
+  const end = (e: SbModel['flows'][number]['from']) => (e.kind === 'stock' ? { kind: 'stock', stock: name(e.stockId) } : e);
+  return {
+    title: m.title,
+    sim: m.sim,
+    stocks: m.stocks.map((s) => ({ name: s.name, units: s.units, initial: s.initial, position: s.position })),
+    flows: m.flows.map((f) => ({ name: f.name, units: f.units, equation: f.equation, from: end(f.from), to: end(f.to) })),
+    parameters: m.parameters.map((p) => ({ name: p.name, units: p.units, kind: p.kind, equation: p.equation, position: p.position })),
+    links: m.links.map((l) => ({ from: name(l.fromId), to: name(l.toId), polarity: l.polarity })),
+  };
+}
+
+test('header and sim specs are standard', () => {
+  const x = toXmile(energyBalance());
+  expect(x).toContain('<vendor>systems-builder</vendor>');
+  expect(x).toContain('<product version="0.1.0">systems-builder</product>');
+  expect(x).toMatch(/<sim_specs[^>]*time_units="Year"/);
+  expect(x).toContain('<unit name="Joule"><eqn>Watt*second</eqn><alias>J</alias></unit>');
+  expect(x).toMatch(/<connector uid="\d+"[^>]*>\s*<from>h<\/from>\s*<to>emitted<\/to>/);
+  expect(x).toContain('<xmile version="1.0" xmlns="http://docs.oasis-open.org/xmile/ns/XMILE/v1.0">');
+});
+
+test('round trip keeps the model', () => {
+  for (const m of [energyBalance(), reservoir()]) expect(strip(fromXmile(toXmile(m)))).toEqual(strip(m));
+});
+
+test('round trip keeps an empty fixed parameter, a relationship parameter and odd names', () => {
+  const m = reservoir();
+  m.title = 'A & B <test> "q"';
+  m.parameters.push({ id: 'p-new', name: 'New rate', units: '', kind: 'fixed', equation: '', position: { x: 1, y: 2 } });
+  m.parameters.push({ id: 'p-rel', name: 'level', units: 'm^3', kind: 'relationship', equation: 'reservoir*2', position: { x: 3, y: 4 } });
+  m.parameters.push({ id: 'p-rel2', name: 'const_rel', units: '', kind: 'relationship', equation: '3', position: { x: 5, y: 6 } });
+  m.links.push({ id: 'l1', fromId: 'stock-reservoir', toId: 'p-rel', polarity: 'unset' });
+  m.links.push({ id: 'l2', fromId: 'p-new', toId: 'p-rel2', polarity: 'unset' });
+  const r = fromXmile(toXmile(m));
+  expect(strip(r)).toEqual(strip(m));
+});
+
+test('imported models get new ids and a fresh updatedAt', () => {
+  const m = energyBalance();
+  const r = fromXmile(toXmile(m));
+  if (!r.ok) throw new Error(r.detail);
+  expect(r.model.id).not.toBe(m.id);
+  expect(r.model.stocks[0].id).not.toBe(m.stocks[0].id);
+  expect(r.model.updatedAt).not.toBe(m.updatedAt);
+});
+
+test("the game's files are refused", () => {
+  const game = readFileSync('src/core/__fixtures__/energy_balance.game.xmile', 'utf8');
+  expect(fromXmile(game)).toMatchObject({ ok: false, reason: 'not-ours' });
+});
+
+test('malformed XML is refused', () => {
+  expect(fromXmile('<xmile><header>')).toMatchObject({ ok: false, reason: 'not-xml' });
+  expect(fromXmile('')).toMatchObject({ ok: false });
+});
+
+test('structurally unusable files are invalid', () => {
+  expect(fromXmile('<xmile><header><vendor>systems-builder</vendor></header></xmile>')).toMatchObject({ ok: false, reason: 'invalid' });
+  const x = toXmile(reservoir()).replace(/<inflow>river<\/inflow>/, '<inflow>ghost</inflow>');
+  expect(fromXmile(x)).toMatchObject({ ok: false, reason: 'invalid' });
+});

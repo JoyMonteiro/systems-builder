@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmile version="1.0" xmlns="http://docs.oasis-open.org/xmile/ns/XMILE/v1.0">
+  <header>
+    <name>A Planet's Energy Balance: add one process at a time</name>
+    <description>One stock: the heat stored in a planet's surface ocean, per square metre. With sunlight alone it warms without limit. Add emitted infrared, a greenhouse and ice, one at a time, and watch a straight line become a curve that settles, then a planet with two possible climates and a tipping point between them.</description>
+  </header>
+  <sim_specs>
+    <start>0</start>
+    <stop>30</stop>
+    <dt>0.08333333333</dt>
+    <time_units>Year</time_units>
+  </sim_specs>
+  <model>
+    <variables>
+      <stock name="heat_content">
+        <eqn>heat_capacity * param_start_temperature</eqn>
+        <inflow>toggle_absorbed_sunlight</inflow>
+        <inflow>add_greenhouse_return</inflow>
+        <outflow>add_emitted_infrared</outflow>
+        <outflow>add_ice_reflection</outflow>
+        <doc>Heat stored in the surface ocean under each square metre, counted from absolute zero. A watt-year is the energy of one watt running for a year (about 3.2 × 10⁷ J).</doc>
+        <units>W*Year/m2</units>
+      </stock>
+
+      <!-- Always there -->
+      <flow name="toggle_absorbed_sunlight">
+        <eqn>param_solar_constant / 4 * (1 - param_albedo)</eqn>
+        <doc>Sunlight absorbed, averaged over the whole sphere (the 4) after the planet reflects a fraction (the albedo). Turn it off for a planet with no star.</doc>
+        <units>W/m2</units>
+      </flow>
+
+      <!-- Processes the student adds, in order -->
+      <flow name="add_emitted_infrared">
+        <eqn>sigma * chart_temperature^4</eqn>
+        <doc>Infrared light the planet radiates to space, σT⁴. The warmer it is, the more it loses.</doc>
+        <units>W/m2</units>
+      </flow>
+
+      <flow name="add_greenhouse_return">
+        <eqn>param_greenhouse_fraction * sigma * chart_temperature^4</eqn>
+        <doc>The share of the emitted infrared that the atmosphere sends back down. A stand-in for the greenhouse effect; how it really works comes in weeks 5 to 7.</doc>
+        <units>W/m2</units>
+      </flow>
+
+      <flow name="add_ice_reflection">
+        <eqn>toggle_absorbed_sunlight * MAX(0, ice_albedo - param_albedo) / (1 - param_albedo) * ice_cover</eqn>
+        <doc>Sunlight that ice reflects instead of absorbing. Ice spreads as the planet cools below 280 K and covers it below 250 K.</doc>
+        <units>W/m2</units>
+      </flow>
+
+      <!-- Sliders -->
+      <aux name="param_solar_constant">
+        <eqn>1361</eqn>
+        <range min="500" max="3000" step="1"/>
+        <doc>Sunlight arriving at the planet, per square metre facing the Sun. Earth 1361, Mars about 590, Venus about 2600.</doc>
+        <units>W/m2</units>
+      </aux>
+
+      <aux name="param_albedo">
+        <eqn>0.3</eqn>
+        <range min="0" max="0.9" step="0.01"/>
+        <doc>The fraction of sunlight reflected straight back to space when there is no ice. Earth's is about 0.3.</doc>
+        <units>dimensionless</units>
+      </aux>
+
+      <aux name="param_ocean_depth">
+        <eqn>100</eqn>
+        <range min="10" max="1000" step="10"/>
+        <doc>Depth of the ocean layer that warms and cools with the surface. Deeper means more heat to store, so a slower response.</doc>
+        <units>m</units>
+      </aux>
+
+      <aux name="param_start_temperature">
+        <eqn>200</eqn>
+        <range min="100" max="400" step="5"/>
+        <doc>The planet's temperature when the run starts.</doc>
+        <units>K</units>
+      </aux>
+
+      <aux name="param_greenhouse_fraction">
+        <eqn>0.39</eqn>
+        <range min="0" max="0.9" step="0.01"/>
+        <doc>The share of emitted infrared sent back down (used once you add the greenhouse return). 0.39 gives Earth's 288 K.</doc>
+        <units>dimensionless</units>
+      </aux>
+
+      <!-- Fixed parameters -->
+      <aux name="sigma">
+        <eqn>5.67e-8</eqn>
+        <doc>The Stefan–Boltzmann constant.</doc>
+        <units>W/(m2*K4)</units>
+      </aux>
+
+      <aux name="ice_albedo">
+        <eqn>0.65</eqn>
+        <doc>The albedo of a planet covered in ice.</doc>
+        <units>dimensionless</units>
+      </aux>
+
+      <aux name="water_density">
+        <eqn>1000</eqn>
+        <doc>Mass of a cubic metre of water.</doc>
+        <units>kg/m3</units>
+      </aux>
+
+      <aux name="water_specific_heat">
+        <eqn>4200</eqn>
+        <doc>Energy to warm one kilogram of water by one kelvin.</doc>
+        <units>J/(kg*K)</units>
+      </aux>
+
+      <aux name="seconds_per_year">
+        <eqn>3.156e7</eqn>
+        <doc>Seconds in a year, to turn joules into watt-years.</doc>
+        <units>s/Year</units>
+      </aux>
+
+      <!-- Computed -->
+      <aux name="heat_capacity">
+        <eqn>water_density * water_specific_heat * param_ocean_depth / seconds_per_year</eqn>
+        <doc>Heat needed to warm each square metre of the planet by 1 K. 100 m of water takes 4.2 × 10⁸ J, about 13 watt-years.</doc>
+        <units>W*Year/(m2*K)</units>
+      </aux>
+
+      <aux name="chart_temperature">
+        <eqn>heat_content / heat_capacity</eqn>
+        <doc>The planet's temperature: stored heat divided by heat capacity.</doc>
+        <units>K</units>
+      </aux>
+
+      <aux name="ice_cover">
+        <eqn>MIN(1, MAX(0, (280 - chart_temperature) / 30))</eqn>
+        <doc>Fraction of the planet under ice: none above 280 K, all of it below 250 K, in a straight line between.</doc>
+        <units>dimensionless</units>
+      </aux>
+
+      <aux name="net_heating">
+        <eqn>toggle_absorbed_sunlight + add_greenhouse_return - add_emitted_infrared - add_ice_reflection</eqn>
+        <doc>Energy in minus energy out. The temperature holds steady only when this is zero.</doc>
+        <units>W/m2</units>
+      </aux>
+    </variables>
+    <views>
+      <view>
+        <stock name="heat_content" x="400" y="260" width="100" height="50"/>
+
+        <flow name="toggle_absorbed_sunlight" x="230" y="240">
+          <pts>
+            <pt x="90" y="240"/>
+            <pt x="350" y="240"/>
+          </pts>
+        </flow>
+        <flow name="add_greenhouse_return" x="230" y="300">
+          <pts>
+            <pt x="90" y="300"/>
+            <pt x="350" y="280"/>
+          </pts>
+        </flow>
+        <flow name="add_emitted_infrared" x="580" y="240">
+          <pts>
+            <pt x="450" y="240"/>
+            <pt x="720" y="240"/>
+          </pts>
+        </flow>
+        <flow name="add_ice_reflection" x="580" y="300">
+          <pts>
+            <pt x="450" y="280"/>
+            <pt x="720" y="300"/>
+          </pts>
+        </flow>
+
+        <aux name="param_solar_constant" x="160" y="140"/>
+        <aux name="param_albedo" x="300" y="140"/>
+        <aux name="ice_albedo" x="470" y="140"/>
+        <aux name="ice_cover" x="640" y="400"/>
+        <aux name="sigma" x="640" y="140"/>
+        <aux name="param_greenhouse_fraction" x="160" y="400"/>
+        <aux name="chart_temperature" x="520" y="420"/>
+        <aux name="heat_capacity" x="400" y="440"/>
+        <aux name="param_start_temperature" x="260" y="440"/>
+        <aux name="param_ocean_depth" x="300" y="540"/>
+        <aux name="water_density" x="400" y="560"/>
+        <aux name="water_specific_heat" x="500" y="560"/>
+        <aux name="seconds_per_year" x="600" y="540"/>
+        <aux name="net_heating" x="400" y="140"/>
+
+        <connector uid="1" from="param_solar_constant" to="toggle_absorbed_sunlight"/>
+        <connector uid="2" from="param_albedo" to="toggle_absorbed_sunlight"/>
+        <connector uid="3" from="sigma" to="add_emitted_infrared"/>
+        <connector uid="4" from="chart_temperature" to="add_emitted_infrared"/>
+        <connector uid="5" from="param_greenhouse_fraction" to="add_greenhouse_return"/>
+        <connector uid="6" from="sigma" to="add_greenhouse_return"/>
+        <connector uid="7" from="chart_temperature" to="add_greenhouse_return"/>
+        <connector uid="8" from="toggle_absorbed_sunlight" to="add_ice_reflection"/>
+        <connector uid="9" from="param_albedo" to="add_ice_reflection"/>
+        <connector uid="10" from="ice_albedo" to="add_ice_reflection"/>
+        <connector uid="11" from="ice_cover" to="add_ice_reflection"/>
+        <connector uid="12" from="chart_temperature" to="ice_cover"/>
+        <connector uid="13" from="heat_content" to="chart_temperature"/>
+        <connector uid="14" from="heat_capacity" to="chart_temperature"/>
+        <connector uid="15" from="param_ocean_depth" to="heat_capacity"/>
+        <connector uid="16" from="water_density" to="heat_capacity"/>
+        <connector uid="17" from="water_specific_heat" to="heat_capacity"/>
+        <connector uid="18" from="seconds_per_year" to="heat_capacity"/>
+        <connector uid="19" from="heat_capacity" to="heat_content"/>
+        <connector uid="20" from="param_start_temperature" to="heat_content"/>
+        <connector uid="21" from="toggle_absorbed_sunlight" to="net_heating"/>
+        <connector uid="22" from="add_greenhouse_return" to="net_heating"/>
+        <connector uid="23" from="add_emitted_infrared" to="net_heating"/>
+        <connector uid="24" from="add_ice_reflection" to="net_heating"/>
+      </view>
+    </views>
+  </model>
+</xmile>
