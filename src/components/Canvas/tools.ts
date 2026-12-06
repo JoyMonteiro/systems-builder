@@ -11,13 +11,18 @@ export const TOOLS: { id: Tool; label: string; title: string }[] = [
   { id: 'link', label: 'Link', title: 'Draw a link' },
 ];
 
-/** What a press landed on. A flow's valve and its pipe are both `flow`. */
+/**
+ * What a press landed on. A flow's valve and its pipe are both `flow`. A link's line and its
+ * polarity badge carry the press point, because outside Select they count as empty canvas.
+ */
 export type Target =
   | { kind: 'canvas'; at: Position }
   | { kind: 'stock'; id: string }
   | { kind: 'parameter'; id: string }
   | { kind: 'flow'; id: string }
-  | { kind: 'cloud'; flowId: string; side: 'from' | 'to' };
+  | { kind: 'cloud'; flowId: string; side: 'from' | 'to' }
+  | { kind: 'link'; id: string; at: Position }
+  | { kind: 'badge'; id: string; at: Position };
 
 /** The first click of a two-click tool. */
 export type Pending = { tool: 'flow'; from: FlowEnd } | { tool: 'link'; fromId: string } | null;
@@ -30,6 +35,7 @@ export type Step =
   | { do: 'pending'; pending: Pending }
   | { do: 'addFlow'; from: FlowEnd; to: FlowEnd }
   | { do: 'addLink'; fromId: string; toId: string }
+  | { do: 'cycle'; id: string }
   | { do: 'refuse'; hint: string };
 
 export const REFUSE = {
@@ -75,6 +81,10 @@ function selectStep(target: Target): Step {
       return { do: 'select', id: target.id };
     case 'cloud':
       return { do: 'select', id: target.flowId, drag: `${target.flowId}:${target.side}` };
+    case 'link':
+      return { do: 'select', id: target.id };
+    case 'badge':
+      return { do: 'cycle', id: target.id };
   }
 }
 
@@ -122,6 +132,10 @@ function linkStep(pending: Pending, target: Target, m: SbModel): Step {
 
 /** The canvas's click rules, kept pure so they can be tested without a browser. */
 export function decide(tool: Tool, pending: Pending, target: Target, m: SbModel): Step {
+  // Links lie over everything; while drawing they are transparent, so a press on one acts on the canvas.
+  if (tool !== 'select' && (target.kind === 'link' || target.kind === 'badge')) {
+    return decide(tool, pending, { kind: 'canvas', at: target.at }, m);
+  }
   if (tool === 'flow') return flowStep(pending, target);
   if (tool === 'link') return linkStep(pending, target, m);
   if (target.kind === 'canvas' && tool !== 'select') return { do: 'place', kind: tool, at: target.at };

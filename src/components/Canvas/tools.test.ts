@@ -84,3 +84,19 @@ describe('link tool', () => {
     expect(decide('link', fromS, { kind: 'parameter', id: 'param-S' }, m)).toEqual({ do: 'pending', pending: null });
   });
 });
+
+describe('links and badges', () => {
+  const m = energyBalance();
+  const link = { kind: 'link', id: 'link-S-absorbed', at } as const;
+  const badge = { kind: 'badge', id: 'link-S-absorbed', at } as const;
+  test('select: a link selects, a badge cycles', () => {
+    expect(decide('select', null, link, m)).toEqual({ do: 'select', id: 'link-S-absorbed' });
+    expect(decide('select', null, badge, m)).toEqual({ do: 'cycle', id: 'link-S-absorbed' });
+  });
+  test('drawing tools treat them as empty canvas at the press point', () => {
+    expect(decide('stock', null, link, m)).toEqual({ do: 'place', kind: 'stock', at });
+    expect(decide('flow', null, badge, m)).toEqual({ do: 'pending', pending: { tool: 'flow', from: { kind: 'cloud', position: at } } });
+    // A badge press while a link is pending cancels it (as empty canvas does), and never cycles.
+    expect(decide('link', { tool: 'link', fromId: 'param-S' }, badge, m)).toEqual({ do: 'pending', pending: null });
+  });
+});

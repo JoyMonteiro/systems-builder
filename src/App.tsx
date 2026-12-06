@@ -2,25 +2,21 @@ import { useEffect, useState } from 'react';
 import { Canvas } from './components/Canvas/Canvas';
 import { useModelStore } from './store/modelStore';
 
-/** True once the persisted models have been read back from storage. */
-function useHydrated(): boolean {
-  const [hydrated, setHydrated] = useState(() => useModelStore.persist.hasHydrated());
-  useEffect(() => {
-    const unsub = useModelStore.persist.onFinishHydration(() => setHydrated(true));
-    setHydrated(useModelStore.persist.hasHydrated());
-    return unsub;
-  }, []);
-  return hydrated;
-}
-
 export default function App() {
-  const hydrated = useHydrated();
+  const hydrated = useModelStore((s) => s.hydrated);
   const currentId = useModelStore((s) => s.currentId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeLoopId] = useState<string | null>(null);
 
-  // Start with one model so the canvas has something to draw. Reads live state, so a
-  // second run of the effect (StrictMode) doesn't add another.
+  // A selection belongs to one model: clear it when the current model changes.
+  const [selectionModelId, setSelectionModelId] = useState(currentId);
+  if (selectionModelId !== currentId) {
+    setSelectionModelId(currentId);
+    setSelectedId(null);
+  }
+
+  // Once saved models are read (or reading failed), start with one model so the canvas has
+  // something to draw. Reads live state, so a second run of the effect (StrictMode) adds none.
   useEffect(() => {
     if (!hydrated) return;
     const s = useModelStore.getState();

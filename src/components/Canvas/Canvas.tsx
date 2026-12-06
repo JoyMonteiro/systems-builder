@@ -18,6 +18,7 @@ import {
   positionOf,
   rectAt,
   valveRect,
+  withPosition,
   type FlowShape,
   type Size,
 } from './layout';
@@ -53,13 +54,21 @@ function nodeRects(m: SbModel, sizes: Record<string, Size>): Map<string, Rect> {
 }
 
 export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
-  const model = useModelStore(current);
+  const stored = useModelStore(current);
   const diagramRef = useRef<HTMLDivElement>(null);
+  /** Where the last press landed, in diagram coordinates (link presses arrive without an event). */
+  const lastDown = useRef<Position>({ x: 0, y: 0 });
   const [tool, setToolState] = useState<Tool>('select');
   const [pending, setPending] = useState<Pending>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pointer, setPointer] = useState<Position | null>(null);
   const [sizes, setSizes] = useState<Record<string, Size>>({});
+  // A drag in progress is drawn from local state and written to the store once, when it ends.
+  const [drag, setDrag] = useState<{ key: string; position: Position } | null>(null);
+  const model = useMemo(
+    () => (stored && drag ? withPosition(stored, drag.key, drag.position) : stored),
+    [stored, drag],
+  );
 
   // Measure rendered nodes whenever the model changes (node sizes depend only on its content);
   // only a real change of size triggers another render.
@@ -71,7 +80,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
       next[el.dataset.nodeId as string] = { w: el.offsetWidth, h: el.offsetHeight };
     });
     setSizes((prev) => (sameSizes(prev, next) ? prev : next));
-  }, [model]);
+  }, [stored]);
 
   // Esc cancels a half-drawn flow or link, then leaves the tool, then clears the selection.
   // Delete/Backspace removes the selection (but not while typing in a field).
@@ -108,8 +117,8 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
   }, [model, sizes]);
 
   const parts = useMemo(
-    () => (model && activeLoopId ? loopParts(findLoops(model).find((l) => l.id === activeLoopId)) : null),
-    [model, activeLoopId],
+    () => (stored && activeLoopId ? loopParts(findLoops(stored).find((l) => l.id === activeLoopId)) : null),
+    [stored, activeLoopId],
   );
 
   const arrows = useMemo<GraphArrow[]>(() => {
@@ -162,30 +171,35 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
     if (!origin) return;
     const box = sizes[key] ?? CLOUD_SIZE; // a cloud has no measured size
     const start = { x: e.clientX, y: e.clientY };
-    let moved = false;
+    let last: Position | null = null;
     const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - start.x;
       const dy = ev.clientY - start.y;
-      if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      moved = true;
-      useModelStore.getState().move(key, {
+      if (!last && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      last = {
         x: Math.round(Math.max(box.w / 2 + 4, origin.x + dx)),
         y: Math.round(Math.max(box.h / 2 + 4, origin.y + dy)),
-      });
+      };
+      setDrag({ key, position: last });
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      if (last) useModelStore.getState().move(key, last);
+      setDrag(null);
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
   };
 
-  const press = (target: Target, e: ReactPointerEvent<Element>) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
+  /** Act on a press. Link and badge presses come from GraphArrowsLayer without an event. */
+  const press = (target: Target, e?: ReactPointerEvent<Element>) => {
+    if (e) {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+    }
     const step = decide(tool, pending, target, model);
     const store = useModelStore.getState();
     switch (step.do) {
@@ -194,7 +208,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
       case 'select':
         setNotice(null);
         onSelect(step.id);
-        if (step.drag) startDrag(step.drag, e);
+        if (step.drag && e) startDrag(step.drag, e);
         return;
       case 'place':
         // A placed item is selected so it can be named; the tool returns to Select.
@@ -204,7 +218,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
       case 'pending':
         setPending(step.pending);
         setNotice(null);
-        setPointer(toLocal(e));
+        setPointer(e ? toLocal(e) : lastDown.current);
         return;
       case 'addFlow':
       case 'addLink': {
@@ -219,6 +233,10 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
         setNotice(null);
         return;
       }
+      case 'cycle':
+        setNotice(null);
+        store.cycleLinkPolarity(step.id);
+        return;
       case 'refuse':
         setNotice(step.hint);
         return;
@@ -254,6 +272,9 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
           ref={diagramRef}
           className="relative bg-white"
           style={{ width: size.w, height: size.h, minWidth: '100%', minHeight: '100%', cursor: drawing ? 'crosshair' : 'default' }}
+          onPointerDownCapture={(e) => {
+            lastDown.current = toLocal(e);
+          }}
           onPointerDown={(e) => {
             if (e.target === e.currentTarget) press({ kind: 'canvas', at: toLocal(e) }, e);
           }}
@@ -329,15 +350,17 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
 
           <GraphArrowsLayer
             arrows={arrows}
-            onSelectArrow={(id) => {
-              setNotice(null);
-              onSelect(id);
-            }}
-            onCycleArrowPolarity={(id) => useModelStore.getState().cycleLinkPolarity(id)}
-            onDeleteArrow={(id) => {
-              useModelStore.getState().remove(id);
-              onSelect(null);
-            }}
+            onSelectArrow={(id) => press({ kind: 'link', id, at: lastDown.current })}
+            onCycleArrowPolarity={(id) => press({ kind: 'badge', id, at: lastDown.current })}
+            // The × on a selected link only shows in Select; while drawing, links are transparent.
+            onDeleteArrow={
+              drawing
+                ? undefined
+                : (id) => {
+                    useModelStore.getState().remove(id);
+                    onSelect(null);
+                  }
+            }
             extraDefs={
               <marker id={LINK_HEAD} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
                 <path d="M0,0 L7,3.5 L0,7 Z" fill="#555555" />

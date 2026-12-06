@@ -32,7 +32,7 @@ function Cloud({ at, colour, cursor, onPointerDown }: {
   onPointerDown: (e: ReactPointerEvent<SVGElement>) => void;
 }) {
   return (
-    <g transform={`translate(${at.x} ${at.y})`} style={{ pointerEvents: 'auto', cursor }} onPointerDown={onPointerDown}>
+    <g transform={`translate(${at.x} ${at.y})`} style={{ pointerEvents: 'auto', cursor, touchAction: 'none' }} onPointerDown={onPointerDown}>
       {PUFFS.map((p, i) => (
         <circle key={`o${i}`} cx={p.x} cy={p.y} r={p.r} fill={colour} stroke={colour} strokeWidth={3} />
       ))}

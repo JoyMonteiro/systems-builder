@@ -118,3 +118,23 @@ export function bowedArrow(source: Rect, target: Rect): ArrowPath {
   });
   return { d: `M ${p0.x} ${p0.y} Q ${c.x} ${c.y} ${p1.x} ${p1.y}`, mid: at(0.5), p75: at(0.75) };
 }
+
+/**
+ * The model with one draggable thing (key as in positionOf) at a new position — the canvas
+ * draws this during a drag and writes to the store only when the drag ends.
+ */
+export function withPosition(m: SbModel, key: string, position: Position): SbModel {
+  const end = /^(.*):(from|to)$/.exec(key);
+  if (end) {
+    const side = end[2] as 'from' | 'to';
+    return {
+      ...m,
+      flows: m.flows.map((f) => (f.id === end[1] && f[side].kind === 'cloud' ? { ...f, [side]: { kind: 'cloud', position } } : f)),
+    };
+  }
+  return {
+    ...m,
+    stocks: m.stocks.map((s) => (s.id === key ? { ...s, position } : s)),
+    parameters: m.parameters.map((p) => (p.id === key ? { ...p, position } : p)),
+  };
+}

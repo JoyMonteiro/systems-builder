@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { energyBalance } from '../core/fixtures';
 import { toXmile } from '../core/xmile';
@@ -28,7 +28,9 @@ test('deleting a stock turns its flow ends into clouds and drops its links', () 
   expect(m.stocks).toHaveLength(0);
   expect(m.flows.every((f) => f.from.kind === 'cloud' && f.to.kind === 'cloud')).toBe(true);
   const emitted = m.flows.find((f) => f.id === 'flow-emitted')!;
-  expect(emitted.from).toEqual({ kind: 'cloud', position: { x: 400, y: 250 } });
+  // H was at (400, 250): the outflow's freed end goes right of it, the inflow's left.
+  expect(emitted.from).toEqual({ kind: 'cloud', position: { x: 460, y: 250 } });
+  expect(m.flows.find((f) => f.id === 'flow-absorbed')!.to).toEqual({ kind: 'cloud', position: { x: 340, y: 250 } });
   expect(m.links.some((l) => l.fromId === 'stock-H' || l.toId === 'stock-H')).toBe(false);
   expect(m.updatedAt).not.toBe('2026-12-05T00:00:00.000Z');
 });
@@ -158,4 +160,34 @@ test('model lifecycle', () => {
   get().deleteModel(a);
   expect(get().currentId).toBeNull();
   expect(current(get())).toBeNull();
+});
+
+describe('hydration', () => {
+  afterEach(() => {
+    useModelStore.persist.setOptions({ storage: createJSONStorage(() => memoryStorage) });
+  });
+  const failing = (getItem: StateStorage['getItem']): StateStorage => ({ ...memoryStorage, getItem });
+
+  test('ends when the saved models are read', async () => {
+    useModelStore.setState({ hydrated: false });
+    await useModelStore.persist.rehydrate();
+    expect(get().hydrated).toBe(true);
+  });
+  test('ends even when storage rejects', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    useModelStore.persist.setOptions({ storage: createJSONStorage(() => failing(() => Promise.reject(new Error('no idb')))) });
+    useModelStore.setState({ hydrated: false });
+    await useModelStore.persist.rehydrate();
+    expect(get().hydrated).toBe(true);
+    expect(useModelStore.persist.hasHydrated()).toBe(false); // zustand's own flag stays false, hence ours
+    err.mockRestore();
+  });
+  test('ends even when the saved text is not JSON', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    useModelStore.persist.setOptions({ storage: createJSONStorage(() => failing(() => '{not json')) });
+    useModelStore.setState({ hydrated: false });
+    await useModelStore.persist.rehydrate();
+    expect(get().hydrated).toBe(true);
+    err.mockRestore();
+  });
 });

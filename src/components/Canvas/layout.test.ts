@@ -3,7 +3,7 @@ import { energyBalance } from '../../core/fixtures';
 import { findLoops } from '../../core/loops';
 import { emptyModel } from '../../core/model';
 import {
-  bowedArrow, CLOUD_SIZE, DEFAULT_STOCK_SIZE, diagramSize, endRect, flowShape, loopParts, positionOf, rectAt, valveRect,
+  bowedArrow, CLOUD_SIZE, DEFAULT_STOCK_SIZE, diagramSize, endRect, flowShape, loopParts, positionOf, rectAt, valveRect, withPosition,
 } from './layout';
 
 describe('flowShape', () => {
@@ -90,4 +90,15 @@ test('bowedArrow bends a level link upward and leaves both borders', () => {
   expect(a.d).toMatch(/^M [\d.]+ 222 Q/);
   const v = bowedArrow(rectAt({ x: 400, y: 250 }, DEFAULT_STOCK_SIZE), valveRect({ x: 400, y: 450 }));
   expect(v.mid.x).toBeGreaterThan(400);
+});
+
+test('withPosition moves one stock, parameter or cloud end and leaves the input alone', () => {
+  const m = energyBalance();
+  const to = { x: 9, y: 9 };
+  expect(positionOf(withPosition(m, 'stock-H', to), 'stock-H')).toEqual(to);
+  expect(positionOf(withPosition(m, 'param-S', to), 'param-S')).toEqual(to);
+  expect(positionOf(withPosition(m, 'flow-absorbed:from', to), 'flow-absorbed:from')).toEqual(to);
+  // A stock end is not a cloud, so it does not move.
+  expect(withPosition(m, 'flow-absorbed:to', to).flows[0].to).toEqual({ kind: 'stock', stockId: 'stock-H' });
+  expect(positionOf(m, 'stock-H')).toEqual({ x: 400, y: 250 });
 });
