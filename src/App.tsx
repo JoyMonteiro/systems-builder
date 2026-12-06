@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Canvas } from './components/Canvas/Canvas';
+import { Canvas, DIAGRAM_ID } from './components/Canvas/Canvas';
+import { ModelBar } from './components/Models/ModelBar';
 import { Inspector } from './components/Side/Inspector';
 import { LoopList } from './components/Side/LoopList';
 import { findLoops } from './core/loops';
+import { toXmile } from './core/xmile';
 import { current, useModelStore } from './store/modelStore';
+import { diagramPng, download, safeFilename } from './utils/exportFiles';
 
 export default function App() {
   const hydrated = useModelStore((s) => s.hydrated);
@@ -14,6 +17,26 @@ export default function App() {
   const model = useModelStore(current);
   const update = useModelStore((s) => s.update);
   const setLinkPolarity = useModelStore((s) => s.setLinkPolarity);
+  const models = useModelStore((s) => s.models);
+  const newModel = useModelStore((s) => s.newModel);
+  const selectModel = useModelStore((s) => s.selectModel);
+  const renameModel = useModelStore((s) => s.renameModel);
+  const deleteModel = useModelStore((s) => s.deleteModel);
+  const importModel = useModelStore((s) => s.importModel);
+
+  const exportXmile = () => {
+    if (!model) return;
+    download(new Blob([toXmile(model)], { type: 'application/xml' }), `${safeFilename(model.title)}.xmile`);
+  };
+  const exportPng = async () => {
+    const el = document.getElementById(DIAGRAM_ID);
+    if (!model || !el) return;
+    // Draw without selection styling or loop isolation: clear them and wait for the repaint.
+    setSelectedId(null);
+    setActiveLoopId(null);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    download(await diagramPng(el), `${safeFilename(model.title)}.png`);
+  };
 
   // A selection belongs to one model: clear it when the current model changes.
   const [selectionModelId, setSelectionModelId] = useState(currentId);
@@ -32,11 +55,27 @@ export default function App() {
     const s = useModelStore.getState();
     if (s.models.length === 0) s.newModel('Untitled model');
     else if (!s.models.some((m) => m.id === s.currentId)) s.selectModel(s.models[0].id);
-  }, [hydrated]);
+    // models.length: deleting the last model starts a fresh one.
+  }, [hydrated, models.length]);
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="border-b px-4 py-2 font-semibold">systems-builder</header>
+      <header className="flex flex-wrap items-center gap-4 border-b px-4 py-2">
+        <span className="font-semibold">systems-builder</span>
+        {hydrated && (
+          <ModelBar
+            models={models}
+            currentId={currentId}
+            onSelect={selectModel}
+            onNew={() => selectModel(newModel())}
+            onRename={renameModel}
+            onDelete={deleteModel}
+            onExportXmile={exportXmile}
+            onExportPng={exportPng}
+            onImport={importModel}
+          />
+        )}
+      </header>
       {storageFailed && (
         <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
           Your saved models couldn't be read, so nothing you do now will be saved. Export your work as XMILE before
