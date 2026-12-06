@@ -8,6 +8,7 @@ export const MSG = {
   empty: 'This needs a name.',
   unknown: (name: string) => `This equation uses ${name}, but nothing in the model has that name.`,
   unlinked: (name: string) => `This equation uses ${name}, but you drew no link from it.`,
+  flowReference: (name: string) => `${name} is a flow. Equations use stocks and parameters, not flows.`,
   unused: (name: string) => `You drew a link from ${name}, but the equation doesn't use it.`,
   fixedNotNumber: 'A fixed parameter is a single number.',
 };
@@ -28,6 +29,9 @@ export function issuesFor(m: SbModel, id: string): string[] {
         break;
       case 'unlinked-reference':
         out.push(MSG.unlinked(nameOf(r.fromId)));
+        break;
+      case 'flow-reference':
+        out.push(MSG.flowReference(nameOf(r.flowId)));
         break;
       case 'unused-link': {
         const link = m.links.find((l) => l.id === r.linkId);

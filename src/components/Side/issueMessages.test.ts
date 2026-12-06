@@ -49,6 +49,12 @@ describe('issuesFor', () => {
     m.links.push({ id: 'l2', fromId: 'H', toId: 'b', polarity: 'unset' });
     expect(issuesFor(m, 'b')).toEqual(["You drew a link from Heat Content, but the equation doesn't use it."]);
   });
+  it('an equation naming a flow', () => {
+    const m = base();
+    m.flows.push({ id: 'g', name: 'Ice Melt', units: 'W', equation: '1', from: { kind: 'cloud', position: pos }, to: { kind: 'stock', stockId: 'H' } });
+    m.flows[0].equation = 'albedo + ice_melt';
+    expect(issuesFor(m, 'f')).toEqual(['Ice Melt is a flow. Equations use stocks and parameters, not flows.']);
+  });
   it('fixed not a number', () => {
     const m = base();
     m.parameters[1].equation = 'two';

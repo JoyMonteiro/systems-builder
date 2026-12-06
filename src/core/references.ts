@@ -22,6 +22,7 @@ export function identifiers(equation: string): string[] {
 export type RefIssue =
   | { kind: 'unknown-name'; targetId: string; name: string }
   | { kind: 'unlinked-reference'; targetId: string; fromId: string }
+  | { kind: 'flow-reference'; targetId: string; flowId: string }
   | { kind: 'unused-link'; targetId: string; linkId: string }
   | { kind: 'fixed-not-number'; targetId: string }
   | { kind: 'empty-equation'; targetId: string };
@@ -29,11 +30,15 @@ export type RefIssue =
 export function referenceIssues(m: SbModel): RefIssue[] {
   const byName = new Map<string, string>();
   for (const n of [...m.stocks, ...m.flows, ...m.parameters]) byName.set(normaliseName(n.name), n.id);
+  const flowIds = new Set(m.flows.map((f) => f.id));
   const issues: RefIssue[] = [];
 
+  // A start value needs no links, but it may not name a flow (neither may any equation).
   for (const s of m.stocks) {
     for (const name of identifiers(s.initial)) {
-      if (!byName.has(name)) issues.push({ kind: 'unknown-name', targetId: s.id, name });
+      const id = byName.get(name);
+      if (id === undefined) issues.push({ kind: 'unknown-name', targetId: s.id, name });
+      else if (flowIds.has(id)) issues.push({ kind: 'flow-reference', targetId: s.id, flowId: id });
     }
   }
 
@@ -48,7 +53,6 @@ export function referenceIssues(m: SbModel): RefIssue[] {
   for (const st of m.stocks) {
     for (const l of m.links) if (l.toId === st.id) issues.push({ kind: 'unused-link', targetId: st.id, linkId: l.id });
   }
-  const flowIds = new Set(m.flows.map((f) => f.id));
 
   for (const t of targets) {
     if (t.equation.trim() === '') {
@@ -63,7 +67,9 @@ export function referenceIssues(m: SbModel): RefIssue[] {
     }
     const incoming = m.links.filter((l) => l.toId === t.id);
     for (const id of used) {
-      if (flowIds.has(id) || !incoming.some((l) => l.fromId === id)) issues.push({ kind: 'unlinked-reference', targetId: t.id, fromId: id });
+      // A link can't start at a flow, so naming one is its own error, not a missing link.
+      if (flowIds.has(id)) issues.push({ kind: 'flow-reference', targetId: t.id, flowId: id });
+      else if (!incoming.some((l) => l.fromId === id)) issues.push({ kind: 'unlinked-reference', targetId: t.id, fromId: id });
     }
     for (const l of incoming) {
       if (flowIds.has(l.fromId) || !used.has(l.fromId)) issues.push({ kind: 'unused-link', targetId: t.id, linkId: l.id });

@@ -69,3 +69,31 @@ test('links into fixed parameters or stocks, or out of flows, are unused', () =>
   expect(issues).toContainEqual({ kind: 'unused-link', targetId: 'stock-H', linkId: 'l2' });
   expect(issues).toContainEqual({ kind: 'unused-link', targetId: 'flow-emitted', linkId: 'l3' });
 });
+
+test('a flow equation naming another flow: flow-reference, not unlinked-reference', () => {
+  const m = energyBalance({ emitted: 'sigma*(H/C)^4 + absorbed' });
+  const issues = referenceIssues(m).filter((i) => i.targetId === 'flow-emitted');
+  expect(issues).toEqual([{ kind: 'flow-reference', targetId: 'flow-emitted', flowId: 'flow-absorbed' }]);
+});
+
+test('a link from a flow is still unused, beside the flow-reference', () => {
+  const m = energyBalance({ emitted: 'sigma*(H/C)^4 + absorbed' });
+  m.links.push({ id: 'l-flow', fromId: 'flow-absorbed', toId: 'flow-emitted', polarity: 'unset' });
+  const issues = referenceIssues(m).filter((i) => i.targetId === 'flow-emitted');
+  expect(issues).toEqual([
+    { kind: 'flow-reference', targetId: 'flow-emitted', flowId: 'flow-absorbed' },
+    { kind: 'unused-link', targetId: 'flow-emitted', linkId: 'l-flow' },
+  ]);
+});
+
+test('a relationship parameter naming a flow: flow-reference', () => {
+  const m = energyBalance();
+  m.parameters.push({ id: 'p-rel', name: 'twice', units: '', kind: 'relationship', equation: '2*absorbed', position: { x: 0, y: 0 } });
+  expect(referenceIssues(m)).toEqual([{ kind: 'flow-reference', targetId: 'p-rel', flowId: 'flow-absorbed' }]);
+});
+
+test('a stock start value naming a flow: flow-reference', () => {
+  expect(referenceIssues(energyBalance({ initial: 'C*emitted' }))).toEqual([
+    { kind: 'flow-reference', targetId: 'stock-H', flowId: 'flow-emitted' },
+  ]);
+});
