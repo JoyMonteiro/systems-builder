@@ -1,5 +1,6 @@
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { Flow, Position } from '../../core/model';
+import { MARK_COLOUR } from './IssueMark';
 import { VALVE_R, type FlowShape } from './layout';
 
 export type FlowPart = 'flow' | 'from' | 'to';
@@ -11,6 +12,8 @@ interface Props {
   clouds: { from: Position | null; to: Position | null };
   selected: boolean;
   dimmed?: boolean;
+  /** Something to check: the valve is filled amber (a dot beside it would sit under the links' arrowheads). */
+  flagged?: boolean;
   cursor?: string;
   /** 'flow' for the pipe or valve, 'from'/'to' for a cloud. */
   onPointerDown: (part: FlowPart, e: ReactPointerEvent<SVGElement>) => void;
@@ -44,7 +47,7 @@ function Cloud({ at, colour, cursor, onPointerDown }: {
 }
 
 /** A flow: a thick double-line pipe with an arrowhead, a valve at the midpoint with the name beside it, and clouds at free ends. */
-export function FlowEdge({ flow, shape, clouds, selected, dimmed = false, cursor, onPointerDown }: Props) {
+export function FlowEdge({ flow, shape, clouds, selected, dimmed = false, flagged = false, cursor, onPointerDown }: Props) {
   const colour = selected ? '#1565C0' : '#334155';
   const d = `M ${shape.start.x} ${shape.start.y} L ${shape.end.x} ${shape.end.y}`;
   const press = (part: FlowPart) => (e: ReactPointerEvent<SVGElement>) => onPointerDown(part, e);
@@ -65,7 +68,8 @@ export function FlowEdge({ flow, shape, clouds, selected, dimmed = false, cursor
         cx={shape.valve.x}
         cy={shape.valve.y}
         r={VALVE_R}
-        fill="#fff"
+        fill={flagged ? MARK_COLOUR : '#fff'}
+        aria-label={flagged ? 'Something to check' : undefined}
         stroke={colour}
         strokeWidth={2}
         style={{ pointerEvents: 'auto', cursor }}

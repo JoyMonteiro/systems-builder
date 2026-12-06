@@ -32,6 +32,8 @@ interface Props {
   onSelect: (id: string | null) => void;
   /** When set, everything outside this loop (an id from findLoops) is dimmed. */
   activeLoopId?: string | null;
+  /** Items with something to check: each gets a small amber mark. */
+  flaggedIds?: ReadonlySet<string>;
 }
 
 /** Id of the element that holds the whole drawing (for PNG export). */
@@ -53,7 +55,7 @@ function nodeRects(m: SbModel, sizes: Record<string, Size>): Map<string, Rect> {
   return rects;
 }
 
-export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
+export function Canvas({ selectedId, onSelect, activeLoopId = null, flaggedIds }: Props) {
   const stored = useModelStore(current);
   const diagramRef = useRef<HTMLDivElement>(null);
   /** Where the last press landed, in diagram coordinates (link presses arrive without an event). */
@@ -303,6 +305,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
                   }}
                   selected={f.id === selectedId}
                   dimmed={dim(f.id)}
+                  flagged={flaggedIds?.has(f.id)}
                   cursor={pickCursor}
                   onPointerDown={pressFlow(f.id)}
                 />
@@ -333,6 +336,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
               selected={s.id === selectedId}
               pending={s.id === pendingNodeId}
               dimmed={dim(s.id)}
+              flagged={flaggedIds?.has(s.id)}
               cursor={moveCursor}
               onPointerDown={(e) => press({ kind: 'stock', id: s.id }, e)}
             />
@@ -344,6 +348,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null }: Props) {
               selected={p.id === selectedId}
               pending={p.id === pendingNodeId}
               dimmed={dim(p.id)}
+              flagged={flaggedIds?.has(p.id)}
               cursor={moveCursor}
               onPointerDown={(e) => press({ kind: 'parameter', id: p.id }, e)}
             />

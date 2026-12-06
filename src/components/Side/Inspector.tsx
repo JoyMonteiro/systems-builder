@@ -2,11 +2,13 @@ import type { Flow, Parameter, Polarity, SbModel, Stock } from '../../core/model
 import { nodeById } from '../../core/model';
 import { formatUnits } from '../../core/units';
 import { IssueNote } from './IssueNote';
-import { hasEmptyEquation, issuesFor } from './issueMessages';
+import type { ItemCheck } from './itemChecks';
 
 interface Props {
   model: SbModel;
   selectedId: string | null;
+  /** What the selected item shows (from itemChecks); undefined when it has nothing. */
+  check?: ItemCheck;
   onUpdate(id: string, patch: Partial<Stock & Flow & Parameter>): void;
   onLinkPolarity(id: string, p: Polarity): void;
 }
@@ -22,7 +24,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export function Inspector({ model, selectedId, onUpdate, onLinkPolarity }: Props) {
+export function Inspector({ model, selectedId, check, onUpdate, onLinkPolarity }: Props) {
   if (!selectedId) return <p className="text-sm text-slate-500">Select an item on the canvas to edit it.</p>;
 
   const link = model.links.find((l) => l.id === selectedId);
@@ -56,8 +58,7 @@ export function Inspector({ model, selectedId, onUpdate, onLinkPolarity }: Props
   if (!node) return <p className="text-sm text-slate-500">Select an item on the canvas to edit it.</p>;
 
   const id = node.id;
-  const issues = issuesFor(model, id);
-  const emptyEq = hasEmptyEquation(model, id);
+  const notes = check?.notes ?? [];
   const kindLabel = stock ? 'Stock' : flow ? 'Flow' : 'Parameter';
 
   return (
@@ -117,10 +118,12 @@ export function Inspector({ model, selectedId, onUpdate, onLinkPolarity }: Props
           </Field>
         </>
       )}
-      {emptyEq && <p className="text-sm text-slate-400">no equation yet</p>}
-      {issues.map((t, i) => (
-        // Keyed by item and message, so a note opened for one item starts closed for the next.
-        <IssueNote key={`${id}:${i}:${t}`} text={t} />
+      {check?.noEquation && (
+        <p className="text-sm text-slate-400">{stock ? 'no start value yet' : 'no equation yet'}</p>
+      )}
+      {notes.map((n, i) => (
+        // Keyed by item and message, so a note opened for one item (or for an earlier "came to") starts closed.
+        <IssueNote key={`${id}:${i}:${n.text}:${n.detail ?? ''}`} text={n.text} detail={n.detail} />
       ))}
     </section>
   );

@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Canvas, DIAGRAM_ID } from './components/Canvas/Canvas';
 import { ModelBar } from './components/Models/ModelBar';
 import { Inspector } from './components/Side/Inspector';
+import { flaggedIds, type ItemCheck, itemChecks } from './components/Side/itemChecks';
 import { LoopList } from './components/Side/LoopList';
+import { useChecks } from './components/Side/useChecks';
+import type { ModelEngine } from './core/engine';
 import { findLoops } from './core/loops';
 import { toXmile } from './core/xmile';
 import { current, useModelStore } from './store/modelStore';
@@ -26,6 +29,32 @@ export default function App() {
   const deleteModel = useModelStore((s) => s.deleteModel);
   const importModel = useModelStore((s) => s.importModel);
 
+  // One engine for the app. Its module is loaded after the first render and its wasm only in the
+  // engine's worker, on the first check; if either fails the editor keeps its own checks.
+  const [engine, setEngine] = useState<ModelEngine | null>(null);
+  const [engineFailed, setEngineFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    import('./core/engine').then(
+      (mod) => {
+        if (live) setEngine(mod.createSimlinEngine());
+      },
+      () => {
+        if (live) setEngineFailed(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const checks = useChecks(engine, model);
+  const byItem = useMemo(
+    () => (model ? itemChecks(model, checks.result) : new Map<string, ItemCheck>()),
+    [model, checks.result],
+  );
+  const flagged = useMemo(() => flaggedIds(byItem), [byItem]);
+  const [marksHidden, setMarksHidden] = useState(false);
+
   const exportXmile = () => {
     if (!model) return;
     download(new Blob([toXmile(model)], { type: 'application/xml' }), `${safeFilename(model.title)}.xmile`);
@@ -33,16 +62,18 @@ export default function App() {
   const exportPng = async () => {
     const el = document.getElementById(DIAGRAM_ID);
     if (!model || !el) return;
-    // Draw without selection styling or loop isolation: clear them and wait for the repaint.
+    // Draw without selection styling, loop isolation or amber marks: clear them and wait for the repaint.
     const [savedSelection, savedLoop] = [selectedId, activeLoopId];
     setSelectedId(null);
     setActiveLoopId(null);
+    setMarksHidden(true);
     try {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       download(await diagramPng(el), `${safeFilename(model.title)}.png`);
     } finally {
       setSelectedId(savedSelection);
       setActiveLoopId(savedLoop);
+      setMarksHidden(false);
     }
   };
 
@@ -103,7 +134,13 @@ export default function App() {
       <main className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1">
           {hydrated && currentId ? (
-            <Canvas key={currentId} selectedId={selectedId} onSelect={setSelectedId} activeLoopId={activeLoopId} />
+            <Canvas
+              key={currentId}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              activeLoopId={activeLoopId}
+              flaggedIds={marksHidden ? undefined : flagged}
+            />
           ) : (
             <div className="flex h-full items-center justify-center text-slate-500">Loading…</div>
           )}
@@ -113,9 +150,13 @@ export default function App() {
             <Inspector
               model={model}
               selectedId={selectedId}
+              check={selectedId ? byItem.get(selectedId) : undefined}
               onUpdate={(id, patch) => update(id, patch)}
               onLinkPolarity={(id, p) => setLinkPolarity(id, p)}
             />
+            {(engineFailed || checks.failed) && (
+              <p className="text-xs text-slate-500">Unit checks aren't available right now. Names and links are still checked.</p>
+            )}
             <LoopList model={model} activeLoopId={activeLoopId} onSelect={setActiveLoopId} />
           </aside>
         )}

@@ -13,39 +13,46 @@ export const MSG = {
   fixedNotNumber: 'A fixed parameter is a single number.',
 };
 
-/** Week-1 messages for one item, in display order. Empty equations give no message. */
-export function issuesFor(m: SbModel, id: string): string[] {
-  const out: string[] = [];
+/**
+ * Week-1 messages (names, then references) for every item that has any, each list in display order.
+ * Empty equations give no message.
+ */
+export function weekOneMessages(m: SbModel): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const add = (id: string, text: string) => out.set(id, [...(out.get(id) ?? []), text]);
   for (const n of nameIssues(m)) {
-    if (!n.ids.includes(id)) continue;
-    out.push(n.kind === 'duplicate' ? MSG.duplicate : MSG.empty);
+    for (const id of n.ids) add(id, n.kind === 'duplicate' ? MSG.duplicate : MSG.empty);
   }
   const nameOf = (nodeId: string) => nodeById(m, nodeId)?.name ?? nodeId;
   for (const r of referenceIssues(m)) {
-    if (r.targetId !== id) continue;
     switch (r.kind) {
       case 'unknown-name':
-        out.push(MSG.unknown(r.name));
+        add(r.targetId, MSG.unknown(r.name));
         break;
       case 'unlinked-reference':
-        out.push(MSG.unlinked(nameOf(r.fromId)));
+        add(r.targetId, MSG.unlinked(nameOf(r.fromId)));
         break;
       case 'flow-reference':
-        out.push(MSG.flowReference(nameOf(r.flowId)));
+        add(r.targetId, MSG.flowReference(nameOf(r.flowId)));
         break;
       case 'unused-link': {
         const link = m.links.find((l) => l.id === r.linkId);
-        out.push(MSG.unused(link ? nameOf(link.fromId) : r.linkId));
+        add(r.targetId, MSG.unused(link ? nameOf(link.fromId) : r.linkId));
         break;
       }
       case 'fixed-not-number':
-        out.push(MSG.fixedNotNumber);
+        add(r.targetId, MSG.fixedNotNumber);
         break;
       case 'empty-equation':
         break;
     }
   }
   return out;
+}
+
+/** Week-1 messages for one item, in display order. Empty equations give no message. */
+export function issuesFor(m: SbModel, id: string): string[] {
+  return weekOneMessages(m).get(id) ?? [];
 }
 
 /** True when the item's equation (or a fixed value) is still empty. */

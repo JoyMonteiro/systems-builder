@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 interface Props {
   text: string;
-  /** A second line, shown only after the student deliberately clicks "show more". */
+  /** A second line (what a unit check came to), shown only after the student deliberately clicks for it. */
   detail?: string;
 }
 
@@ -16,7 +16,7 @@ export function IssueNote({ text, detail }: Props) {
           <p className="mt-1 text-amber-800">{detail}</p>
         ) : (
           <button type="button" className="mt-1 text-xs underline" onClick={() => setOpen(true)}>
-            show more
+            What did it come to?
           </button>
         ))}
     </div>
