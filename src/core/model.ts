@@ -36,3 +36,29 @@ export function emptyModel(title: string): SbModel {
 export function nodeById(m: SbModel, id: string): Stock | Flow | Parameter | undefined {
   return m.stocks.find((n) => n.id === id) ?? m.flows.find((n) => n.id === id) ?? m.parameters.find((n) => n.id === id);
 }
+
+/** Keys that only place things on the canvas or stamp the save: they never change a run. */
+const LAYOUT_KEYS = new Set(['position', 'updatedAt']);
+
+function equalIgnoringLayout(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((x, i) => equalIgnoringLayout(x, b[i]));
+  }
+  const ra = a as Record<string, unknown>;
+  const rb = b as Record<string, unknown>;
+  const keys = (r: Record<string, unknown>) => Object.keys(r).filter((k) => !LAYOUT_KEYS.has(k) && r[k] !== undefined);
+  const ka = keys(ra);
+  const kb = keys(rb);
+  return ka.length === kb.length && ka.every((k) => Object.hasOwn(rb, k) && equalIgnoringLayout(ra[k], rb[k]));
+}
+
+/**
+ * True when two models would run the same: equal except for where things sit on the canvas (stock,
+ * parameter and cloud positions) and `updatedAt`. Key order doesn't matter.
+ */
+export function sameIgnoringLayout(a: SbModel, b: SbModel): boolean {
+  return equalIgnoringLayout(a, b);
+}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ModelEngine } from '../../core/engine';
-import type { SbModel, SimSpec } from '../../core/model';
+import { type SbModel, type SimSpec, sameIgnoringLayout } from '../../core/model';
 import { runBlockers } from '../../core/runnable';
 import { formatUnits } from '../../core/units';
 import { useModelStore } from '../../store/modelStore';
@@ -8,6 +8,7 @@ import { type RunSnapshot, stockSignature } from './chartSpec';
 import { COLOURS } from './colours';
 import { RunChart } from './RunChart';
 import { finalValues } from './finalValues';
+import { runFailure } from './runFailure';
 
 /** A number field that writes to the store only when its text is a finite number, so "", "-" or "0." mid-edit never writes NaN. */
 function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
@@ -79,7 +80,9 @@ export function RunPanel({ model, engine, engineFailed }: Props) {
       setPrevious(run && stockSignature(run.model) === stockSignature(m) ? run : null);
       setRun({ result, model: m });
     } catch (e) {
-      if (live.current) setError(e instanceof Error ? e.message : 'The model could not run.');
+      // Plain copy for the student; the engine's text goes to the console.
+      const text = runFailure(e);
+      if (live.current) setError(text);
     } finally {
       if (live.current) setRunning(false);
     }
@@ -91,6 +94,8 @@ export function RunPanel({ model, engine, engineFailed }: Props) {
       ? 'Getting ready to run…'
       : null;
   const canRun = disabledReason === null && blockers.length === 0 && !running;
+  // Dragging items around doesn't change what a run would give.
+  const stale = useMemo(() => run !== null && !sameIgnoringLayout(run.model, model), [run, model]);
 
   return (
     <div className="flex h-full flex-col gap-2 p-2 text-sm">
@@ -127,7 +132,7 @@ export function RunPanel({ model, engine, engineFailed }: Props) {
           {error}
         </p>
       )}
-      {run && run.model !== model && <p className="text-xs text-slate-500">The model has changed since this run.</p>}
+      {stale && <p className="text-xs text-slate-500">The model has changed since this run.</p>}
       {run && (
         <div className="flex min-h-0 flex-1 gap-3">
           <div className="min-w-0 flex-1">

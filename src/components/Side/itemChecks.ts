@@ -37,6 +37,8 @@ const UNKNOWN_DEPENDENCY = /:\s*unknown_dependency\b/;
  *   reference check already says in plainer words: dropped for items that have that note.
  * - A fixed parameter whose value isn't a number has its note ("a single number"); whatever the
  *   engine makes of the text (an unknown name, a parse error, units) restates it: all dropped.
+ * - With a blank time unit the engine says every flow into or out of a stock has the wrong units:
+ *   those units-stock issues are dropped (the run panel asks for a time unit instead).
  * - At most one note per item and issue kind (the engine repeats some issues).
  */
 function engineNotes(m: SbModel, checked: CheckResult): Map<string, Note[]> {
@@ -48,8 +50,10 @@ function engineNotes(m: SbModel, checked: CheckResult): Map<string, Note[]> {
   const notNumber = new Set(refs.filter((r) => r.kind === 'fixed-not-number').map((r) => r.targetId));
   const live = new Set([...m.stocks, ...m.flows, ...m.parameters].map((n) => n.id));
   const seen = new Set<string>();
+  const noTimeUnit = cm.sim.timeUnits.trim() === '';
   for (const issue of checked.issues) {
     if (issue.name === undefined || isEmptyEquation(issue)) continue;
+    if (noTimeUnit && issue.kind === 'units-stock') continue;
     const id = itemForEngineName(cm, issue.name)?.item.id;
     if (id === undefined || !live.has(id) || notNumber.has(id)) continue;
     if (UNKNOWN_DEPENDENCY.test(issue.raw) && unknownNameIn.has(id)) continue;

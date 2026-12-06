@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { energyBalance } from './fixtures';
-import { type EngineIssue, isEmptyEquation, parseEngineIssue, studentMessage } from './issues';
+import type { SbModel } from './model';
+import { isEmptyEquation, parseEngineIssue, studentMessage } from './issues';
 
 // Raw check() output from the engine, verbatim (Task 10 report, plus empty_equation captured here).
 const RAW = {
@@ -84,13 +85,13 @@ describe('studentMessage', () => {
   test('units-equation on a flow', () => {
     expect(studentMessage(parseEngineIssue(RAW.cubed)!, m)).toEqual({
       text: 'This flow must come out in W/m². It doesn\'t. Which term is off?',
-      detail: 'It came to W/k/m².',
+      detail: 'It came to W/K/m².',
     });
   });
   test('units-equation on a stock start value', () => {
     expect(studentMessage(parseEngineIssue(RAW.initial)!, m)).toEqual({
       text: 'This must come out in W·Year/m². It doesn\'t. Which term is off?',
-      detail: 'It came to W·year/k/m².',
+      detail: 'It came to W·Year/K/m².',
     });
   });
   test('units-stock', () => {
@@ -108,19 +109,55 @@ describe('studentMessage', () => {
     withFlux.parameters.push({ id: 'p-flux', name: 'flux', units: 'W/m^2', kind: 'relationship', equation: 'sigma*(H/C)^3', position: { x: 0, y: 0 } });
     expect(studentMessage(parseEngineIssue(RAW.param)!, withFlux)).toEqual({
       text: 'This must come out in W/m². It doesn\'t. Which term is off?',
-      detail: 'It came to W/k/m².',
+      detail: 'It came to W/K/m².',
     });
   });
-  test("what it came to is in the unit table's spelling: watt, second, joule (whole words, any case)", () => {
-    const issue: EngineIssue = { kind: 'units-equation', name: 'emitted', cameTo: 'Watt*SECOND/joule/wattage/year', raw: '' };
-    expect(studentMessage(issue, m).detail).toBe('It came to W·s/J/wattage/year.');
+  describe('what it came to, in the spelling the student used', () => {
+    const cameTo = (model: SbModel, units: string) =>
+      studentMessage({ kind: 'units-equation', name: 'emitted', cameTo: units, raw: '' }, model).detail;
+    test('a word written in any units field (or the time units), any case, whole words', () => {
+      // C is in W*Year/(m^2*K): k → K; the time unit is Year: year → Year.
+      expect(cameTo(m, 'watt*year/k/m^2')).toBe('It came to W·Year/K/m².');
+      const kg = energyBalance();
+      kg.parameters[0].units = 'kg/Day';
+      expect(cameTo(kg, 'kg*k/day/d')).toBe('It came to kg·K/Day/d.');
+    });
+    test("else the unit table's spelling: watt, second, joule", () => {
+      expect(cameTo(m, 'Watt*SECOND/joule/wattage/year')).toBe('It came to W·s/J/wattage/Year.');
+    });
+    test("the student's spelling comes before the table's", () => {
+      const watts = energyBalance();
+      watts.parameters[0].units = 'Watt/m^2';
+      watts.parameters[1].units = 'Second';
+      expect(cameTo(watts, 'watt*second/joule')).toBe('It came to Watt·Second/J.');
+    });
+    test('the first spelling wins: time units, then stocks, flows and parameters in model order', () => {
+      const mixed = energyBalance();
+      mixed.sim.timeUnits = 'YEAR';
+      expect(cameTo(mixed, 'year')).toBe('It came to YEAR.');
+      mixed.sim.timeUnits = 'Day';
+      mixed.parameters[0].units = 'm*K';
+      mixed.parameters[3].units = 'k'; // C, after S
+      expect(cameTo(mixed, 'k')).toBe('It came to K.');
+    });
+    test('a word no field uses stays as the engine wrote it', () => {
+      expect(cameTo(m, 'dmnl/furlong^-1')).toBe('It came to dmnl/furlong⁻¹.');
+      expect(cameTo(m, 'constructor*tostring')).toBe('It came to constructor·tostring.');
+    });
   });
   test('units-equation on an item with no units', () => {
     const noUnits = energyBalance();
     noUnits.flows[1].units = '';
     expect(studentMessage(parseEngineIssue(RAW.cubed)!, noUnits)).toEqual({
       text: 'This must have units. Give it some.',
-      detail: 'It came to W/k/m².',
+      detail: 'It came to W/K/m².',
+    });
+  });
+  test('units-stock with blank time units never says "per ."', () => {
+    const noTime = energyBalance();
+    noTime.sim.timeUnits = ' ';
+    expect(studentMessage(parseEngineIssue(RAW.stock)!, noTime)).toEqual({
+      text: 'This flow fills or drains H. Check the units you gave it.',
     });
   });
   test('units-stock when the stock has no units', () => {

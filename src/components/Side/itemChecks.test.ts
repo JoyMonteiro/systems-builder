@@ -38,7 +38,7 @@ describe('itemChecks', () => {
 
   test('a unit issue: the required units as the note, what it came to as the detail', () => {
     const m = energyBalance({ emitted: 'sigma*(H/C)^3' });
-    expect(notesOf(m, checkedOf(m, [cubed]), 'flow-emitted')).toEqual([{ text: UNITS_TEXT, detail: 'It came to W/k/m².' }]);
+    expect(notesOf(m, checkedOf(m, [cubed]), 'flow-emitted')).toEqual([{ text: UNITS_TEXT, detail: 'It came to W/K/m².' }]);
     expect(flaggedIds(itemChecks(m, checkedOf(m, [cubed])))).toEqual(new Set(['flow-emitted']));
   });
 
@@ -112,6 +112,25 @@ describe('itemChecks', () => {
     expect(notesOf(units, checkedOf(units, [engine]), 'param-albedo')).toHaveLength(1);
   });
 
+  test('blank time units: the attached-stock unit notes are held back (the run panel asks for a time unit)', () => {
+    const m = energyBalance();
+    m.sim.timeUnits = ' ';
+    // What the engine says for every flow of the energy-balance model when the time unit is blank.
+    const issues = ['absorbed', 'greenhouse_return', 'emitted'].map((name) =>
+      issue(
+        name,
+        `units warning in model 'main' variable '${name}': unit_mismatch -- expected units 'watt/m^2' to match the units expected by the attached stock h (watt*year//m^2)`,
+        'warning',
+      ),
+    );
+    expect(issues.every((i) => i.kind === 'units-stock')).toBe(true);
+    const checks = itemChecks(m, checkedOf(m, issues));
+    expect(flaggedIds(checks).size).toBe(0);
+    m.sim.timeUnits = 'Year'; // read against the model checked, as every engine note is
+    expect(flaggedIds(itemChecks(m, checkedOf({ ...m, sim: { ...m.sim, timeUnits: '' } }, issues))).size).toBe(0);
+    expect(flaggedIds(itemChecks(m, checkedOf(m, issues)))).toEqual(new Set(['flow-absorbed', 'flow-greenhouse_return', 'flow-emitted']));
+  });
+
   test('two items sharing a name: no engine notes at all until the names differ', () => {
     const m = energyBalance({ emitted: 'sigma*(H/C)^3' });
     m.parameters[5].name = 'C';
@@ -132,7 +151,7 @@ describe('itemChecks', () => {
     const renamed = structuredClone(checked);
     renamed.flows[1].name = 'emitted heat';
     expect(notesOf(renamed, checkedOf(checked, [cubed]), 'flow-emitted')).toEqual([
-      { text: UNITS_TEXT, detail: 'It came to W/k/m².' },
+      { text: UNITS_TEXT, detail: 'It came to W/K/m².' },
     ]);
     const deleted = structuredClone(checked);
     deleted.flows.splice(1, 1);

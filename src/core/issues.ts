@@ -38,10 +38,33 @@ export function isEmptyEquation(issue: EngineIssue): boolean {
   return issue.kind === 'equation' && /:\s*empty_equation\s*$/.test(issue.raw);
 }
 
-/** Engine unit words in the unit table's spelling (watt → W, …); other words stay as the engine wrote them. */
-const UNIT_ALIASES: Record<string, string> = { watt: 'W', second: 's', joule: 'J' };
-function studentUnits(engineUnits: string): string {
-  return formatUnits(engineUnits.replace(/\b(watt|second|joule)\b/gi, (w) => UNIT_ALIASES[w.toLowerCase()]));
+/** A unit word: a letter or `_`, then letters, decimal digits or `_` (as in `m^2`, `kgCO2`). */
+const UNIT_WORD = /[\p{L}_][\p{L}\p{Nd}_]*/gu;
+/** The unit table's spelling of the words the engine writes for its units. */
+const UNIT_ALIASES = new Map([['watt', 'W'], ['second', 's'], ['joule', 'J']]);
+
+/**
+ * Engine units (which the engine lowercases: `watt/k/m^2`) in the student's spelling, formatted for
+ * display. Each word becomes the first spelling of it, matched whole and in any case, in the time
+ * units and then the units of the stocks, flows and parameters in model order (`k` → `K`, `year` →
+ * `Year`); else the unit table's spelling (watt → W, second → s, joule → J); else it stays as the
+ * engine wrote it.
+ */
+function studentUnits(engineUnits: string, m: SbModel): string {
+  const spelling = new Map<string, string>();
+  const fields = [m.sim.timeUnits, ...[...m.stocks, ...m.flows, ...m.parameters].map((n) => n.units)];
+  for (const field of fields) {
+    for (const [w] of field.matchAll(UNIT_WORD)) {
+      const key = w.toLowerCase();
+      if (!spelling.has(key)) spelling.set(key, w);
+    }
+  }
+  return formatUnits(
+    engineUnits.replace(UNIT_WORD, (w) => {
+      const key = w.toLowerCase();
+      return spelling.get(key) ?? UNIT_ALIASES.get(key) ?? w;
+    }),
+  );
 }
 
 export type ModelItem =
@@ -86,7 +109,7 @@ export function studentMessage(issue: EngineIssue, m: SbModel): { text: string; 
   switch (issue.kind) {
     case 'units-equation': {
       const declared = (hit?.item.units ?? '').trim();
-      const detail = issue.cameTo !== undefined ? `It came to ${studentUnits(issue.cameTo)}.` : undefined;
+      const detail = issue.cameTo !== undefined ? `It came to ${studentUnits(issue.cameTo, m)}.` : undefined;
       const units = formatUnits(declared);
       const text =
         declared === ''
@@ -100,11 +123,12 @@ export function studentMessage(issue: EngineIssue, m: SbModel): { text: string; 
       const stock = attachedStock(m, issue, hit?.type === 'flow' ? hit.item : undefined);
       const name = stock?.name ?? 'a stock';
       const units = (stock?.units ?? '').trim();
+      const time = m.sim.timeUnits.trim();
       return {
         text:
-          units === ''
+          units === '' || time === ''
             ? `This flow fills or drains ${name}. Check the units you gave it.`
-            : `This flow fills or drains ${name}, so it must come out in ${formatUnits(units)} per ${m.sim.timeUnits}. Check the units you gave it.`,
+            : `This flow fills or drains ${name}, so it must come out in ${formatUnits(units)} per ${formatUnits(time)}. Check the units you gave it.`,
       };
     }
     case 'units-operands':
