@@ -25,6 +25,7 @@ test('header and sim specs are standard', () => {
   expect(x).toMatch(/<sim_specs[^>]*time_units="Year"/);
   expect(x).toContain('<unit name="Joule"><eqn>Watt*second</eqn><alias>J</alias></unit>');
   expect(x).toMatch(/<connector uid="\d+"[^>]*>\s*<from>h<\/from>\s*<to>emitted<\/to>/);
+  expect(x.indexOf('<sim_specs')).toBeLessThan(x.indexOf('<model_units'));
   expect(x).toContain('<xmile version="1.0" xmlns="http://docs.oasis-open.org/xmile/ns/XMILE/v1.0">');
 });
 

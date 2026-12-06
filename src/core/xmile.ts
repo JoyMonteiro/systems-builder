@@ -2,11 +2,11 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { v4 as uuid } from 'uuid';
 import type { Flow, FlowEnd, Link, Parameter, Polarity, Position, SbModel, Stock } from './model';
 import { normaliseName } from './names';
+import { DECIMAL } from './references';
 import { UNIT_TABLE_XML } from './units';
 
 export const VENDOR = 'systems-builder';
 const XMLNS = 'http://docs.oasis-open.org/xmile/ns/XMILE/v1.0';
-const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
 
 export type ImportResult =
   | { ok: true; model: SbModel }
@@ -52,8 +52,8 @@ export function toXmile(m: SbModel): string {
     '<?xml version="1.0" encoding="utf-8"?>',
     `<xmile version="1.0" xmlns="${XMLNS}">`,
     `<header><name>${esc(m.title)}</name><vendor>${VENDOR}</vendor><product version="0.1.0">${VENDOR}</product></header>`,
-    UNIT_TABLE_XML,
     `<sim_specs time_units="${esc(timeUnits)}"><start>${start}</start><stop>${stop}</stop><dt>${dt}</dt></sim_specs>`,
+    UNIT_TABLE_XML,
     '<model><variables>',
     ...stocks,
     ...flows,

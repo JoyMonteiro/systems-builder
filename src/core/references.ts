@@ -5,7 +5,7 @@ export const BUILTINS: ReadonlySet<string> = new Set([
   'min', 'max', 'if', 'then', 'else', 'sin', 'cos', 'tan', 'exp', 'ln', 'log10', 'sqrt', 'abs', 'and', 'or', 'not', 'pi', 'time', 'dt',
 ]);
 
-const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+export const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
 const NUMBER = /(?<![A-Za-z0-9_.])(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?/g;
 
 export function identifiers(equation: string): string[] {
