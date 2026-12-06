@@ -8,16 +8,20 @@ const XML_ILLEGAL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
 export const stripControl = (s: string): string => s.replace(XML_ILLEGAL, '');
 
 /**
- * The name the engine and the file's references use. Control characters are dropped first, as the
- * export drops them, so two names that would be written the same are also detected as the same.
+ * The name written into the file (name attributes, references, equations) and so the name the
+ * engine knows the item by. Lowercase; letters and decimal digits of any script are kept (the engine
+ * keeps them), runs of spaces and hyphens become one `_`, anything else becomes `_`, and a leading
+ * digit gets a `_` in front. Superscript and subscript digits (the ₂ in CO₂) are not decimal digits:
+ * the engine's equation parser refuses them, so they become `_` too. Control characters are dropped first, as the export drops them, so two names
+ * that would be written the same are also detected as the same.
  */
 export function normaliseName(name: string): string {
   const n = stripControl(name)
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, '_')
-    .replace(/[^a-z0-9_]/g, '_');
-  return /^[0-9]/.test(n) ? `_${n}` : n;
+    .replace(/[^\p{L}\p{Nd}_]/gu, '_');
+  return /^\p{Nd}/u.test(n) ? `_${n}` : n;
 }
 
 export interface NameIssue { ids: string[]; name: string; kind: 'duplicate' | 'empty' }

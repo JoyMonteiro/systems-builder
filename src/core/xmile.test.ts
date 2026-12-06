@@ -141,3 +141,34 @@ test('a file without sb:kind imports by the old rule (linked or not a number: re
   const kinds = Object.fromEntries(r.model.parameters.map((p) => [p.name, p.kind]));
   expect(kinds).toMatchObject({ S: 'fixed', albedo: 'fixed', typo: 'relationship', twice: 'relationship' });
 });
+
+test('name attributes hold normaliseName(name); the name as written comes back from <sb:name>', () => {
+  const m = reservoir();
+  ['ice-cover', '2nd box', 'σ', 'Heat content'].forEach((name, i) => (m.parameters[i].name = name));
+  m.flows[0].name = 'R&D';
+  m.stocks[1].name = 'groundwater'; // already normalised: no <sb:name>
+  const xml = toXmile(m);
+  expect(xml).toContain('<aux name="ice_cover"><sb:name>ice-cover</sb:name>');
+  expect(xml).toContain('<aux name="_2nd_box"><sb:name>2nd box</sb:name>');
+  expect(xml).toContain('<aux name="σ"><eqn>');
+  expect(xml).toContain('<aux name="heat_content"><sb:name>Heat content</sb:name>');
+  expect(xml).toContain('<flow name="r_d"><sb:name>R&amp;D</sb:name>');
+  expect(xml).toContain('<inflow>r_d</inflow>');
+  expect(xml).toContain('<stock name="groundwater"><eqn>');
+  expect(xml).toMatch(/<aux name="_2nd_box" x=/);
+  expect(xml).not.toMatch(/<(stock|flow|aux) name="[^"]*[- A-Z&][^"]*"/);
+  expect(strip(fromXmile(xml))).toEqual(strip(m));
+});
+
+test('a file with the names as written in name="…" and no <sb:name> (older files) imports them as written', () => {
+  // Move each <sb:name> into the variable's name attribute (the view keeps the normalised names).
+  const old = toXmile(energyBalance()).replace(/name="[^"]*"><sb:name>([^<]*)<\/sb:name>/g, 'name="$1">');
+  expect(old).not.toContain('sb:name');
+  expect(strip(fromXmile(old))).toEqual(strip(energyBalance()));
+});
+
+test('an <sb:name> that does not match the name attribute is ignored', () => {
+  const xml = toXmile(energyBalance()).replace('<sb:name>H</sb:name>', '<sb:name>Heat</sb:name>');
+  const r = fromXmile(xml);
+  expect(r.ok && r.model.stocks[0].name).toBe('h');
+});

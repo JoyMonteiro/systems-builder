@@ -21,6 +21,13 @@ function esc(s: string): string {
 
 const units = (u: string) => (u === '' ? '' : `<units>${esc(u)}</units>`);
 
+/**
+ * Every name="…" holds normaliseName(name), the name the references and the engine use. The name as
+ * the student wrote it goes in <sb:name> when it differs.
+ */
+const nameAttr = (name: string) => `name="${esc(normaliseName(name))}"`;
+const displayName = (name: string) => (normaliseName(name) === name ? '' : `<sb:name>${esc(name)}</sb:name>`);
+
 export function toXmile(m: SbModel): string {
   const nameOf = new Map<string, string>();
   for (const n of [...m.stocks, ...m.flows, ...m.parameters]) nameOf.set(n.id, normaliseName(n.name));
@@ -30,23 +37,23 @@ export function toXmile(m: SbModel): string {
   const stocks = m.stocks.map((s) => {
     const ins = m.flows.filter((f) => f.to.kind === 'stock' && f.to.stockId === s.id).map((f) => `<inflow>${esc(normaliseName(f.name))}</inflow>`);
     const outs = m.flows.filter((f) => f.from.kind === 'stock' && f.from.stockId === s.id).map((f) => `<outflow>${esc(normaliseName(f.name))}</outflow>`);
-    return `<stock name="${esc(s.name)}"><eqn>${esc(s.initial)}</eqn>${ins.join('')}${outs.join('')}${units(s.units)}</stock>`;
+    return `<stock ${nameAttr(s.name)}>${displayName(s.name)}<eqn>${esc(s.initial)}</eqn>${ins.join('')}${outs.join('')}${units(s.units)}</stock>`;
   });
-  const flows = m.flows.map((f) => `<flow name="${esc(f.name)}"><eqn>${esc(f.equation)}</eqn>${units(f.units)}</flow>`);
+  const flows = m.flows.map((f) => `<flow ${nameAttr(f.name)}>${displayName(f.name)}<eqn>${esc(f.equation)}</eqn>${units(f.units)}</flow>`);
   const auxes = m.parameters.map(
-    (p) => `<aux name="${esc(p.name)}"><eqn>${esc(p.equation)}</eqn>${units(p.units)}<sb:kind>${p.kind}</sb:kind></aux>`,
+    (p) => `<aux ${nameAttr(p.name)}>${displayName(p.name)}<eqn>${esc(p.equation)}</eqn>${units(p.units)}<sb:kind>${p.kind}</sb:kind></aux>`,
   );
 
   const view: string[] = [];
-  for (const s of m.stocks) view.push(`<stock name="${esc(s.name)}" x="${s.position.x}" y="${s.position.y}"/>`);
+  for (const s of m.stocks) view.push(`<stock ${nameAttr(s.name)} x="${s.position.x}" y="${s.position.y}"/>`);
   for (const f of m.flows) {
     const a = endPos(f.from);
     const b = endPos(f.to);
     // x/y is the valve, which XMILE requires on a flow (the engine refuses the file without it).
     const valve = `x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2}"`;
-    view.push(`<flow name="${esc(f.name)}" ${valve}><pts><pt x="${a.x}" y="${a.y}"/><pt x="${b.x}" y="${b.y}"/></pts></flow>`);
+    view.push(`<flow ${nameAttr(f.name)} ${valve}><pts><pt x="${a.x}" y="${a.y}"/><pt x="${b.x}" y="${b.y}"/></pts></flow>`);
   }
-  for (const p of m.parameters) view.push(`<aux name="${esc(p.name)}" x="${p.position.x}" y="${p.position.y}"/>`);
+  for (const p of m.parameters) view.push(`<aux ${nameAttr(p.name)} x="${p.position.x}" y="${p.position.y}"/>`);
   m.links.forEach((l, i) => {
     const pol = l.polarity === 'same' ? ' polarity="+"' : l.polarity === 'opposite' ? ' polarity="-"' : '';
     view.push(
@@ -133,23 +140,31 @@ function readModel(root: Node): SbModel {
   const flowView = viewPos('flow');
   const auxView = viewPos('aux');
 
+  // An item's key is normaliseName of its name attribute, which the references use. Its name is the
+  // one in <sb:name> if that normalises to the key, else the attribute (older files hold the name as
+  // written there).
+  const naming = (n: Node) => {
+    const attrName = attr(n, 'name');
+    const key = normaliseName(attrName);
+    const written = text(n['sb:name']);
+    return { name: written !== '' && normaliseName(written) === key ? written : attrName, key };
+  };
   const idByName = new Map<string, string>();
-  const claim = (name: string, id: string) => {
-    const key = normaliseName(name);
+  const claim = (key: string, id: string) => {
     if (!idByName.has(key)) idByName.set(key, id);
   };
 
   const stockNodes = arr(vars.stock).map(obj);
   const stocks: Stock[] = stockNodes.map((n) => {
-    const name = attr(n, 'name');
+    const { name, key } = naming(n);
     const s: Stock = {
       id: uuid(),
       name,
       units: text(n.units),
       initial: text(n.eqn),
-      position: pos(stockView.get(normaliseName(name)) ?? {}),
+      position: pos(stockView.get(key) ?? {}),
     };
-    claim(name, s.id);
+    claim(key, s.id);
     return s;
   });
 
@@ -168,8 +183,7 @@ function readModel(root: Node): SbModel {
   });
 
   const flows: Flow[] = flowNodes.map((n) => {
-    const name = attr(n, 'name');
-    const key = normaliseName(name);
+    const { name, key } = naming(n);
     const pts = arr(obj(obj(flowView.get(key)).pts).pt).map(obj);
     const end = (stockId: string | undefined, i: number): FlowEnd =>
       stockId ? { kind: 'stock', stockId } : { kind: 'cloud', position: pos(pts[i] ?? {}) };
@@ -181,25 +195,25 @@ function readModel(root: Node): SbModel {
       from: end(fromStock.get(key), 0),
       to: end(toStock.get(key), 1),
     };
-    claim(name, f.id);
+    claim(key, f.id);
     return f;
   });
 
   const auxNodes = arr(vars.aux).map(obj);
   const declared = new Map<string, Parameter['kind']>();
   const params = auxNodes.map((n) => {
-    const name = attr(n, 'name');
+    const { name, key } = naming(n);
     const p: Parameter = {
       id: uuid(),
       name,
       units: text(n.units),
       kind: 'fixed',
       equation: text(n.eqn),
-      position: pos(auxView.get(normaliseName(name)) ?? {}),
+      position: pos(auxView.get(key) ?? {}),
     };
     const kind = text(n['sb:kind']).trim();
     if (kind === 'fixed' || kind === 'relationship') declared.set(p.id, kind);
-    claim(name, p.id);
+    claim(key, p.id);
     return p;
   });
 

@@ -35,8 +35,9 @@ export type ModelItem =
   | { type: 'parameter'; item: Parameter };
 
 /**
- * The model item an engine name refers to. The one place that maps engine names (issue `variable`s
- * and result keys) back to model items.
+ * The name the engine knows an item by: normaliseName(name), which toXmile writes in every name="…"
+ * and every reference (the engine keeps it as written). With itemForEngineName, the one place that
+ * maps engine names (issue `variable`s and result keys) back to model items.
  */
 export function engineName(name: string): string {
   return normaliseName(name);

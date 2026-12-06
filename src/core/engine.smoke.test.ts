@@ -59,35 +59,15 @@ describe('the engine finds items under normaliseName(name)', () => {
     expect([...(await model.run()).results.keys()]).toContain('outflow_rate');
   });
 
-  // KNOWN MISMATCH, left for a follow-up. The engine canonicalises a name by trimming it,
-  // lowercasing it and turning whitespace into `_`; it keeps hyphens, a leading digit and non-ASCII
-  // letters. toXmile writes the raw name in name="…" but normaliseName(name) in equations and in
-  // <inflow>/<outflow>, so the engine defines one name and the references ask for another:
-  //   "ice-cover" -> engine "ice-cover", references "ice_cover"
-  //   "2nd box"   -> engine "2nd_box",   references "_2nd_box"
-  //   "σ"         -> engine "σ",         references "_"
-  // check() reports unknown_dependency on whichever item holds the reference (the flow's equation, or
-  // the stock when the flow is renamed, through <outflow>) and run() refuses to compile.
-  const awkward: [name: string, engineName: string][] = [
-    ['ice-cover', 'ice-cover'],
-    ['2nd box', '2nd_box'],
-    ['σ', 'σ'],
-  ];
-  describe.each(awkward)('%j', (name, engineName) => {
-    test.fails.each(roles)('as a %s: runs, with results under normaliseName(name) (MISMATCH)', async (role) => {
+  // The engine canonicalises a name by trimming, lowercasing and turning whitespace into `_`; it
+  // keeps hyphens, a leading digit and non-ASCII letters. toXmile writes normaliseName(name) in every
+  // name="…" as well as in the references, so the engine defines the name the references ask for.
+  const awkward = ['ice-cover', '2nd box', 'σ', 'Heat content', 'Wärme', 'CO₂'];
+  describe.each(awkward)('%j', (name) => {
+    test.each(roles)('as a %s: runs, with results under normaliseName(name)', async (role) => {
       const model = await openDrain(role, name);
       expect(await model.check()).toEqual([]);
       expect([...(await model.run()).results.keys()]).toContain(normaliseName(name));
-    });
-
-    test.each(roles)(`as a %s: the engine names it ${JSON.stringify(engineName)} and cannot resolve normaliseName(name)`, async (role) => {
-      const model = await openDrain(role, name);
-      expect(await model.getVarNames()).toContain(engineName);
-      const unresolved = `unknown_dependency -- '${normaliseName(name)}' is not a variable of model 'main'`;
-      const issues = await model.check();
-      expect(issues).toHaveLength(1);
-      expect(issues[0]).toMatchObject({ severity: 'error', variable: role === 'flow' ? 'level' : 'drain' });
-      expect(issues[0].message).toContain(unresolved);
     });
   });
 });

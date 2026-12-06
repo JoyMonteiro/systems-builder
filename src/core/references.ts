@@ -6,12 +6,16 @@ export const BUILTINS: ReadonlySet<string> = new Set([
 ]);
 
 export const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
-const NUMBER = /(?<![A-Za-z0-9_.])(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?/g;
+// A number not inside an identifier: letters of any script count as identifier characters, so the
+// 2 in "τ2" stays part of the name.
+const NUMBER = /(?<![\p{L}\p{Nd}_.])(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?/gu;
+/** An identifier, tokenised as normaliseName keeps it: letters of any script, decimal digits, `_`. */
+const IDENTIFIER = /[\p{L}_][\p{L}\p{Nd}_]*/gu;
 
 export function identifiers(equation: string): string[] {
   const stripped = equation.replace(NUMBER, ' ');
   const out: string[] = [];
-  for (const tok of stripped.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []) {
+  for (const tok of stripped.match(IDENTIFIER) ?? []) {
     if (BUILTINS.has(tok.toLowerCase())) continue;
     const n = normaliseName(tok);
     if (!out.includes(n)) out.push(n);

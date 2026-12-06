@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { createSimlinEngine } from './engine';
 import { energyBalance, reservoir } from './fixtures';
+import { normaliseName } from './names';
 
 const engine = createSimlinEngine();
 const finalT = async (m: ReturnType<typeof energyBalance>) => {
@@ -57,4 +58,15 @@ test('reservoir runs and conserves water', async () => {
   const start = 6e6 + 8e4;
   expect(total).toBeCloseTo(start + 50000 * days - (45000 + 5000) * days, 3);
   expect(r.series.groundwater[n]).toBeGreaterThan(8e4);
+});
+
+test.each(['ice-cover', '2nd box', 'σ'])('a stock named %j: series keyed by normaliseName(name)', async (name) => {
+  const m = reservoir();
+  m.stocks[0].name = name;
+  for (const f of m.flows) f.equation = f.equation.replace(/\breservoir\b/g, normaliseName(name));
+  m.parameters.forEach((p) => (p.equation = p.equation.replace(/\breservoir\b/g, normaliseName(name))));
+  expect(await engine.check(m)).toEqual([]);
+  const r = await engine.run(m);
+  expect(Object.keys(r.series).sort()).toEqual(['groundwater', normaliseName(name)].sort());
+  expect(r.series[normaliseName(name)][0]).toBe(6e6);
 });

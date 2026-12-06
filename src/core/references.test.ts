@@ -5,6 +5,8 @@ import { energyBalance, reservoir } from './fixtures';
 test('identifiers', () => {
   expect(identifiers('sigma*(H/C)^4 + MAX(0, x_1) - 3e-2')).toEqual(['sigma', 'h', 'c', 'x_1']);
   expect(identifiers('a + .5*a')).toEqual(['a']);
+  // Unicode letters are identifier characters, also before a digit.
+  expect(identifiers('σ*(H/C)^4 + Σ - τ2*3 + wärme')).toEqual(['σ', 'h', 'c', 'τ2', 'wärme']);
 });
 
 test('fixture has no reference issues', () => {
@@ -96,4 +98,10 @@ test('a stock start value naming a flow: flow-reference', () => {
   expect(referenceIssues(energyBalance({ initial: 'C*emitted' }))).toEqual([
     { kind: 'flow-reference', targetId: 'stock-H', flowId: 'flow-emitted' },
   ]);
+});
+
+test('a Greek name resolves', () => {
+  const m = energyBalance({ emitted: 'σ*(H/C)^4', greenhouseEqn: 'f*Σ*(H/C)^4' });
+  m.parameters.find((p) => p.name === 'sigma')!.name = 'σ';
+  expect(referenceIssues(m)).toEqual([]);
 });
