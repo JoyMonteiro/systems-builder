@@ -7,6 +7,8 @@ import { UNIT_TABLE_XML } from './units';
 
 export const VENDOR = 'systems-builder';
 const XMLNS = 'http://docs.oasis-open.org/xmile/ns/XMILE/v1.0';
+/** Our vendor namespace (prefix `sb`) for what XMILE has no place for, e.g. a parameter's kind. */
+export const SB_NS = 'https://github.com/JoyMonteiro/systems-builder';
 
 export type ImportResult =
   | { ok: true; model: SbModel }
@@ -31,7 +33,9 @@ export function toXmile(m: SbModel): string {
     return `<stock name="${esc(s.name)}"><eqn>${esc(s.initial)}</eqn>${ins.join('')}${outs.join('')}${units(s.units)}</stock>`;
   });
   const flows = m.flows.map((f) => `<flow name="${esc(f.name)}"><eqn>${esc(f.equation)}</eqn>${units(f.units)}</flow>`);
-  const auxes = m.parameters.map((p) => `<aux name="${esc(p.name)}"><eqn>${esc(p.equation)}</eqn>${units(p.units)}</aux>`);
+  const auxes = m.parameters.map(
+    (p) => `<aux name="${esc(p.name)}"><eqn>${esc(p.equation)}</eqn>${units(p.units)}<sb:kind>${p.kind}</sb:kind></aux>`,
+  );
 
   const view: string[] = [];
   for (const s of m.stocks) view.push(`<stock name="${esc(s.name)}" x="${s.position.x}" y="${s.position.y}"/>`);
@@ -53,7 +57,7 @@ export function toXmile(m: SbModel): string {
   const { start, stop, dt, timeUnits } = m.sim;
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
-    `<xmile version="1.0" xmlns="${XMLNS}">`,
+    `<xmile version="1.0" xmlns="${XMLNS}" xmlns:sb="${SB_NS}">`,
     `<header><name>${esc(m.title)}</name><vendor>${VENDOR}</vendor><product version="0.1.0">${VENDOR}</product></header>`,
     `<sim_specs time_units="${esc(timeUnits)}"><start>${start}</start><stop>${stop}</stop><dt>${dt}</dt></sim_specs>`,
     UNIT_TABLE_XML,
@@ -182,6 +186,7 @@ function readModel(root: Node): SbModel {
   });
 
   const auxNodes = arr(vars.aux).map(obj);
+  const declared = new Map<string, Parameter['kind']>();
   const params = auxNodes.map((n) => {
     const name = attr(n, 'name');
     const p: Parameter = {
@@ -192,6 +197,8 @@ function readModel(root: Node): SbModel {
       equation: text(n.eqn),
       position: pos(auxView.get(normaliseName(name)) ?? {}),
     };
+    const kind = text(n['sb:kind']).trim();
+    if (kind === 'fixed' || kind === 'relationship') declared.set(p.id, kind);
     claim(name, p.id);
     return p;
   });
@@ -205,8 +212,15 @@ function readModel(root: Node): SbModel {
     return { id: uuid(), fromId: from, toId: to, polarity };
   });
 
+  // The kind written in <sb:kind>; files without it (older ones) fall back to: linked or not a
+  // number means relationship.
   const linked = new Set(links.map((l) => l.toId));
   for (const p of params) {
+    const kind = declared.get(p.id);
+    if (kind !== undefined) {
+      p.kind = kind;
+      continue;
+    }
     const eq = p.equation.trim();
     const isNumber = eq === '' || (DECIMAL.test(eq) && Number.isFinite(Number(eq)));
     p.kind = !linked.has(p.id) && isNumber ? 'fixed' : 'relationship';

@@ -6,7 +6,9 @@ import { normaliseName } from './names';
 import { toXmile } from './xmile';
 
 test('engine runs the energy balance to 288 K', async () => {
-  const project = await Project.open(toXmile(energyBalance()));
+  const xml = toXmile(energyBalance());
+  expect(xml).toContain('<sb:kind>fixed</sb:kind>'); // the engine accepts our vendor elements
+  const project = await Project.open(xml);
   const model = await project.mainModel();
   expect(await model.check()).toEqual([]);
   const h = (await model.run()).results.get('h')!;

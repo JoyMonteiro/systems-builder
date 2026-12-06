@@ -27,7 +27,9 @@ test('header and sim specs are standard', () => {
   expect(x).toContain('<unit name="Joule"><eqn>Watt*second</eqn><alias>J</alias></unit>');
   expect(x).toMatch(/<connector uid="\d+"[^>]*>\s*<from>h<\/from>\s*<to>emitted<\/to>/);
   expect(x.indexOf('<sim_specs')).toBeLessThan(x.indexOf('<model_units'));
-  expect(x).toContain('<xmile version="1.0" xmlns="http://docs.oasis-open.org/xmile/ns/XMILE/v1.0">');
+  expect(x).toContain(
+    '<xmile version="1.0" xmlns="http://docs.oasis-open.org/xmile/ns/XMILE/v1.0" xmlns:sb="https://github.com/JoyMonteiro/systems-builder">',
+  );
 });
 
 test('a flow in the view has its valve x/y, midway between its ends', () => {
@@ -108,4 +110,34 @@ test('a file with no title, or an empty one, imports as "Untitled model"', () =>
   const noName = toXmile(energyBalance()).replace(/<name>[^<]*<\/name>/, '');
   const res = fromXmile(noName);
   expect(res.ok && res.model.title).toBe('Untitled model');
+});
+
+test("a parameter's kind survives the round trip, whatever its equation", () => {
+  const m = energyBalance();
+  m.links = [];
+  m.parameters.push({ id: 'p-abc', name: 'typo', units: '', kind: 'fixed', equation: 'abc', position: { x: 1, y: 2 } });
+  m.parameters.push({ id: 'p-const', name: 'six', units: '', kind: 'relationship', equation: '2*3', position: { x: 3, y: 4 } });
+  m.parameters.push({ id: 'p-num', name: 'two', units: '', kind: 'relationship', equation: '2', position: { x: 5, y: 6 } });
+  const xml = toXmile(m);
+  expect(xml).toContain('xmlns:sb="https://github.com/JoyMonteiro/systems-builder"');
+  expect(xml).toMatch(/<aux name="typo">[^]*?<sb:kind>fixed<\/sb:kind>[^]*?<\/aux>/);
+  const r = fromXmile(xml);
+  if (!r.ok) throw new Error(r.detail);
+  const byName = (n: string) => r.model.parameters.find((p) => p.name === n)!;
+  expect(byName('typo')).toMatchObject({ kind: 'fixed', equation: 'abc' });
+  expect(byName('six')).toMatchObject({ kind: 'relationship', equation: '2*3' });
+  expect(byName('two')).toMatchObject({ kind: 'relationship', equation: '2' });
+});
+
+test('a file without sb:kind imports by the old rule (linked or not a number: relationship)', () => {
+  const m = energyBalance();
+  m.parameters.push({ id: 'p-abc', name: 'typo', units: '', kind: 'fixed', equation: 'abc', position: { x: 1, y: 2 } });
+  m.parameters.push({ id: 'p-linked', name: 'twice', units: '', kind: 'relationship', equation: '2', position: { x: 3, y: 4 } });
+  m.links.push({ id: 'l-new', fromId: 'param-S', toId: 'p-linked', polarity: 'unset' });
+  const old = toXmile(m).replace(/<sb:kind>[a-z]+<\/sb:kind>/g, '');
+  expect(old).not.toContain('sb:kind');
+  const r = fromXmile(old);
+  if (!r.ok) throw new Error(r.detail);
+  const kinds = Object.fromEntries(r.model.parameters.map((p) => [p.name, p.kind]));
+  expect(kinds).toMatchObject({ S: 'fixed', albedo: 'fixed', typo: 'relationship', twice: 'relationship' });
 });
