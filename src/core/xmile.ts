@@ -2,7 +2,7 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { v4 as uuid } from 'uuid';
 import type { Flow, FlowEnd, Link, Parameter, Polarity, Position, SbModel, Stock } from './model';
 import { normaliseName, stripControl } from './names';
-import { DECIMAL } from './references';
+import { isNumberText } from './references';
 import { UNIT_TABLE_XML } from './units';
 
 export const VENDOR = 'systems-builder';
@@ -236,7 +236,7 @@ function readModel(root: Node): SbModel {
       continue;
     }
     const eq = p.equation.trim();
-    const isNumber = eq === '' || (DECIMAL.test(eq) && Number.isFinite(Number(eq)));
+    const isNumber = eq === '' || isNumberText(eq);
     p.kind = !linked.has(p.id) && isNumber ? 'fixed' : 'relationship';
   }
 

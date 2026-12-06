@@ -1,5 +1,5 @@
 import type { SbModel } from './model';
-import { DECIMAL } from './references';
+import { isNumberText } from './references';
 
 /** Why the model can't run yet, in a fixed order: stocks, then items in model order, then sim specs. Empty when runnable. */
 export function runBlockers(m: SbModel): string[] {
@@ -14,7 +14,7 @@ export function runBlockers(m: SbModel): string[] {
   for (const p of m.parameters) {
     const eq = p.equation.trim();
     if (eq === '') out.push(none(p.name));
-    else if (p.kind === 'fixed' && (!DECIMAL.test(eq) || !Number.isFinite(Number(eq)))) {
+    else if (p.kind === 'fixed' && !isNumberText(eq)) {
       out.push(`${p.name} is a fixed parameter but isn't a number.`);
     }
   }

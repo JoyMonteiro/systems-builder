@@ -5,7 +5,14 @@ export const BUILTINS: ReadonlySet<string> = new Set([
   'min', 'max', 'if', 'then', 'else', 'sin', 'cos', 'tan', 'exp', 'ln', 'log10', 'sqrt', 'abs', 'and', 'or', 'not', 'pi', 'time', 'dt',
 ]);
 
-export const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+
+/** True when the text (outer spaces aside) is one plain decimal number that is finite: what a fixed parameter holds. */
+export function isNumberText(s: string): boolean {
+  const t = s.trim();
+  return DECIMAL.test(t) && Number.isFinite(Number(t));
+}
+
 // A number not inside an identifier: letters of any script count as identifier characters, so the
 // 2 in "τ2" stays part of the name.
 const NUMBER = /(?<![\p{L}\p{Nd}_.])(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?/gu;
@@ -51,7 +58,7 @@ export function referenceIssues(m: SbModel): RefIssue[] {
     if (p.kind !== 'fixed') continue;
     const eq = p.equation.trim();
     if (eq === '') issues.push({ kind: 'empty-equation', targetId: p.id });
-    else if (!DECIMAL.test(eq) || !Number.isFinite(Number(eq))) issues.push({ kind: 'fixed-not-number', targetId: p.id });
+    else if (!isNumberText(eq)) issues.push({ kind: 'fixed-not-number', targetId: p.id });
     for (const l of m.links) if (l.toId === p.id) issues.push({ kind: 'unused-link', targetId: p.id, linkId: l.id });
   }
   for (const st of m.stocks) {

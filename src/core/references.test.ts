@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { identifiers, referenceIssues } from './references';
+import { identifiers, isNumberText, referenceIssues } from './references';
 import { energyBalance, reservoir } from './fixtures';
 
 test('identifiers', () => {
@@ -104,4 +104,9 @@ test('a Greek name resolves', () => {
   const m = energyBalance({ emitted: 'σ*(H/C)^4', greenhouseEqn: 'f*Σ*(H/C)^4' });
   m.parameters.find((p) => p.name === 'sigma')!.name = 'σ';
   expect(referenceIssues(m)).toEqual([]);
+});
+
+test('isNumberText', () => {
+  for (const t of ['0', '-1.5', '+.5', '5.', '1e3', '5.67e-8', ' 2 ']) expect(isNumberText(t)).toBe(true);
+  for (const t of ['', 'abc', '0x10', '1e999', '2*3', '1,5', 'Infinity', 'NaN']) expect(isNumberText(t)).toBe(false);
 });
