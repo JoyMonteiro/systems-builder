@@ -42,9 +42,3 @@ pinned simlin commit. To rebuild it (needs rustup/cargo, python3, node; see the 
 
     npm install
     bash scripts/vendor-engine.sh
-
-## Origin
-
-Started from `theory_of_change` at commit `5190ac6`, with the workshop (board, post-its, CLD, phases) removed.
-
-Design spec: `ppc-course-plan/docs/superpowers/specs/2026-12-05-course-model-app-design.md`.
