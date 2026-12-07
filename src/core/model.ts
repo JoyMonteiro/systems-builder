@@ -37,6 +37,16 @@ export function nodeById(m: SbModel, id: string): Stock | Flow | Parameter | und
   return m.stocks.find((n) => n.id === id) ?? m.flows.find((n) => n.id === id) ?? m.parameters.find((n) => n.id === id);
 }
 
+/**
+ * Whether a link's sign means anything. A link from a fixed parameter with nothing linked into it
+ * can't be part of a loop, so its sign never names one and is not shown.
+ */
+export function linkHasSign(m: SbModel, link: Link): boolean {
+  const from = m.parameters.find((p) => p.id === link.fromId);
+  if (!from || from.kind !== 'fixed') return true;
+  return m.links.some((l) => l.toId === from.id);
+}
+
 /** Keys that only place things on the canvas or stamp the save: they never change a run. */
 const LAYOUT_KEYS = new Set(['position', 'updatedAt']);
 

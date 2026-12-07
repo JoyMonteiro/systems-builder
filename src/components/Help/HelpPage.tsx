@@ -81,7 +81,8 @@ export function HelpPage({ onClose }: Props) {
           <p>
             A <strong>link</strong> runs from a stock or parameter to a flow or a relationship parameter. It says the
             equation at its end uses the item at its start. Mark its polarity as <em>same</em> (more of one gives more
-            of the other) or <em>opposite</em>.
+            of the other) or <em>opposite</em>. The sign names feedback loops, so a link from a fixed parameter,
+            which can't be part of a loop, has none.
           </p>
         </Section>
 

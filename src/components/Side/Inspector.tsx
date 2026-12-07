@@ -1,5 +1,5 @@
 import type { Flow, Parameter, Polarity, SbModel, Stock } from '../../core/model';
-import { nodeById } from '../../core/model';
+import { linkHasSign, nodeById } from '../../core/model';
 import { formatUnits } from '../../core/units';
 import { IssueNote } from './IssueNote';
 import type { ItemCheck } from './itemChecks';
@@ -36,17 +36,19 @@ export function Inspector({ model, selectedId, check, onUpdate, onLinkPolarity }
         <p className="text-sm">
           {name(link.fromId)} → {name(link.toId)}
         </p>
-        <Field label="Polarity">
-          <select
-            className={input}
-            value={link.polarity}
-            onChange={(e) => onLinkPolarity(link.id, e.target.value as Polarity)}
-          >
-            <option value="same">same</option>
-            <option value="opposite">opposite</option>
-            <option value="unset">unset</option>
-          </select>
-        </Field>
+        {linkHasSign(model, link) && (
+          <Field label="Polarity">
+            <select
+              className={input}
+              value={link.polarity}
+              onChange={(e) => onLinkPolarity(link.id, e.target.value as Polarity)}
+            >
+              <option value="same">same</option>
+              <option value="opposite">opposite</option>
+              <option value="unset">unset</option>
+            </select>
+          </Field>
+        )}
       </section>
     );
   }

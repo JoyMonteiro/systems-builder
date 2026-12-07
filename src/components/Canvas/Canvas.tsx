@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { findLoops } from '../../core/loops';
-import type { Position, SbModel } from '../../core/model';
+import { linkHasSign, type Position, type SbModel } from '../../core/model';
 import { current, useModelStore } from '../../store/modelStore';
 import { arrowBetween, type Rect } from '../../utils/arrowGeometry';
 import { GraphArrowsLayer, type GraphArrow } from '../Graph/GraphArrowsLayer';
@@ -148,7 +148,7 @@ export function Canvas({ selectedId, onSelect, activeLoopId = null, flaggedIds, 
         loopColours: [],
         selected: l.id === selectedId,
         dimmed: parts !== null && !parts.hasLink(l.fromId, l.toId),
-        showBadge: true,
+        showBadge: linkHasSign(model, l),
         pulse: false,
         marker: LINK_HEAD,
       });

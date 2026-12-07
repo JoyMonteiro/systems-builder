@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { emptyModel, nodeById, sameIgnoringLayout } from './model';
+import { emptyModel, linkHasSign, nodeById, sameIgnoringLayout } from './model';
 import { energyBalance } from './fixtures';
 import type { SbModel } from './model';
 
@@ -64,4 +64,17 @@ describe('sameIgnoringLayout', () => {
     edit(b);
     expect(sameIgnoringLayout(energyBalance(), b)).toBe(false);
   });
+});
+
+test('linkHasSign: no sign on links from a fixed parameter, unless something links into it', () => {
+  const m = energyBalance();
+  const link = (id: string) => m.links.find((l) => l.id === id)!;
+  expect(linkHasSign(m, link('link-sigma-emitted'))).toBe(false);
+  const fromStock = m.links.find((l) => l.fromId.startsWith('stock-'))!;
+  expect(linkHasSign(m, fromStock)).toBe(true);
+  m.links.push({ id: 'link-H-sigma', fromId: 'stock-H', toId: 'param-sigma', polarity: 'unset' });
+  expect(linkHasSign(m, link('link-sigma-emitted'))).toBe(true);
+  m.parameters = m.parameters.map((p) => (p.id === 'param-sigma' ? { ...p, kind: 'relationship' } : p));
+  m.links.pop();
+  expect(linkHasSign(m, link('link-sigma-emitted'))).toBe(true);
 });
