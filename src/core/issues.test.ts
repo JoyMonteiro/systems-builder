@@ -96,7 +96,7 @@ describe('studentMessage', () => {
   });
   test('units-stock', () => {
     expect(studentMessage(parseEngineIssue(RAW.stock)!, m)).toEqual({
-      text: 'This flow fills or drains H, so it must come out in W·Year/m² per Year. Change the units you gave it, or the model\'s time units.',
+      text: 'This flow fills or drains H, so it must come out in W/m². Change the units you gave it, or the model\'s time units.',
     });
   });
   test('units-operands', () => {

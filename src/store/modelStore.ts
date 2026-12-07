@@ -89,6 +89,16 @@ export const FREED_CLOUD_OFFSET = 60;
 
 const NEXT_POLARITY: Record<Polarity, Polarity> = { unset: 'same', same: 'opposite', opposite: 'unset' };
 
+/** The title, or the first of "title 2", "title 3", … that no model has yet (case and outer spaces ignored). */
+export function uniqueTitle(title: string, taken: string[]): string {
+  const used = new Set(taken.map((t) => t.trim().toLowerCase()));
+  if (!used.has(title.trim().toLowerCase())) return title;
+  for (let n = 2; ; n++) {
+    const next = `${title} ${n}`;
+    if (!used.has(next.trim().toLowerCase())) return next;
+  }
+}
+
 export const useModelStore = create<ModelState>()(
   persist(
     (set, get, api) => {
@@ -127,7 +137,7 @@ export const useModelStore = create<ModelState>()(
         otherTab: false,
 
         newModel(title = 'Untitled model') {
-          const m = emptyModel(title);
+          const m = emptyModel(uniqueTitle(title, get().models.map((x) => x.title)));
           set((s) => ({ models: [...s.models, m], currentId: s.currentId ?? m.id }));
           return m.id;
         },

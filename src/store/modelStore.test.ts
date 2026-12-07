@@ -3,7 +3,7 @@ import { createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { energyBalance } from '../core/fixtures';
 import { toXmile } from '../core/xmile';
 import type { LockRequester } from '../utils/tabLock';
-import { current, savedModelsStorage, startPersistence, useModelStore } from './modelStore';
+import { current, savedModelsStorage, startPersistence, uniqueTitle, useModelStore } from './modelStore';
 
 const mem = new Map<string, string>();
 const memoryStorage: StateStorage = {
@@ -337,4 +337,20 @@ describe('one saving tab', () => {
     get().addStock(p);
     expect(setItem).toHaveBeenCalled();
   });
+});
+
+test('a new model never repeats a title: Untitled model, Untitled model 2, …', () => {
+  const s = get();
+  const before = s.models.length;
+  const ids = [s.newModel(), get().newModel(), get().newModel()];
+  const titles = ids.map((id) => get().models.find((m) => m.id === id)!.title);
+  expect(get().models.length).toBe(before + 3);
+  expect(new Set(get().models.map((m) => m.title.toLowerCase())).size).toBe(get().models.length);
+  expect(titles.every((t) => /^Untitled model( \d+)?$/.test(t))).toBe(true);
+});
+
+test('uniqueTitle', () => {
+  expect(uniqueTitle('Untitled model', [])).toBe('Untitled model');
+  expect(uniqueTitle('Untitled model', ['untitled model '])).toBe('Untitled model 2');
+  expect(uniqueTitle('Untitled model', ['Untitled model', 'Untitled model 2', 'Untitled model 4'])).toBe('Untitled model 3');
 });

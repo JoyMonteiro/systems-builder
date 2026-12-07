@@ -17,19 +17,19 @@ function twoStocks(u1 = 'J', u2 = 'J', time = 'Year'): SbModel {
 
 test('a flow between two stocks', () => {
   const m = twoStocks();
-  expect(flowUnitsHint(m, m.flows[0])).toBe('Drains S1 and fills S2, so it should come out in J per Year.');
+  expect(flowUnitsHint(m, m.flows[0])).toBe('Drains S1 and fills S2, so it should come out in J/Year.');
 });
 
 test('a flow into a stock from a cloud, units in display form', () => {
   const m = energyBalance();
   const absorbed = m.flows.find((f) => f.name === 'absorbed')!;
-  expect(flowUnitsHint(m, absorbed)).toBe('Fills H, so it should come out in W·Year/m² per Year.');
+  expect(flowUnitsHint(m, absorbed)).toBe('Fills H, so it should come out in W/m².');
 });
 
 test('a flow out to a cloud follows the time units', () => {
   const m = twoStocks('J', 'J', 's');
   m.flows[0].to = { kind: 'cloud', position: pos };
-  expect(flowUnitsHint(m, m.flows[0])).toBe('Drains S1, so it should come out in J per s.');
+  expect(flowUnitsHint(m, m.flows[0])).toBe('Drains S1, so it should come out in J/s.');
 });
 
 test('missing units and time units', () => {

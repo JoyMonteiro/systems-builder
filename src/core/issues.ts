@@ -1,6 +1,6 @@
 import type { Flow, Parameter, SbModel, Stock } from './model';
 import { normaliseName } from './names';
-import { formatUnits } from './units';
+import { formatUnits, unitsPerTime } from './units';
 
 export interface EngineIssue {
   kind: 'units-equation' | 'units-stock' | 'units-operands' | 'equation' | 'other';
@@ -128,7 +128,7 @@ export function studentMessage(issue: EngineIssue, m: SbModel): { text: string; 
         text:
           units === '' || time === ''
             ? `This flow fills or drains ${name}. Check the units you gave it.`
-            : `This flow fills or drains ${name}, so it must come out in ${formatUnits(units)} per ${formatUnits(time)}. Change the units you gave it, or the model's time units.`,
+            : `This flow fills or drains ${name}, so it must come out in ${unitsPerTime(units, time)}. Change the units you gave it, or the model's time units.`,
       };
     }
     case 'units-operands':

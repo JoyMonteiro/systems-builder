@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SbModel, SimSpec } from '../../core/model';
+import { unitsPerTime } from '../../core/units';
 import { NumberField } from '../common/NumberField';
 
 interface Props {
@@ -38,8 +39,8 @@ export function ModelSettings({ model, onSim, focusTimeUnits }: Props) {
           onChange={(e) => onSim({ timeUnits: e.target.value })}
         />
         <span className="mt-0.5 block text-xs text-slate-500">
-          Flows into or out of a stock are measured per this unit: a stock in J needs flows in J per{' '}
-          {model.sim.timeUnits.trim() || 'time unit'}.
+          Flows into or out of a stock are measured per this unit: a stock in J needs flows in{' '}
+          {model.sim.timeUnits.trim() ? unitsPerTime('J', model.sim.timeUnits.trim()) : 'J per time unit'}.
         </span>
       </label>
       <div className="space-y-1 text-sm">

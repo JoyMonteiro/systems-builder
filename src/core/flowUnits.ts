@@ -1,9 +1,9 @@
 import type { Flow, SbModel, Stock } from './model';
-import { formatUnits } from './units';
+import { formatUnits, unitsPerTime } from './units';
 
 /**
  * What a flow's units must be, from the stocks it drains and fills and the model's time units, for the
- * flow's inspector: "Drains S1 and fills S2, so it should come out in J per Year." Stock names and units
+ * flow's inspector: "Drains S1 and fills S2, so it should come out in J/Year." Stock names and units
  * are shown as written (units in display form).
  */
 export function flowUnitsHint(m: SbModel, flow: Flow): string {
@@ -22,5 +22,5 @@ export function flowUnitsHint(m: SbModel, flow: Flow): string {
   if (stockUnits === '' && time === '') return `${lead}, so it should come out in the stock's units per time unit.`;
   if (stockUnits === '') return `${lead}, so it should come out in the stock's units per ${formatUnits(time)}.`;
   if (time === '') return `${lead}, so it should come out in ${formatUnits(stockUnits)} per time unit.`;
-  return `${lead}, so it should come out in ${formatUnits(stockUnits)} per ${formatUnits(time)}.`;
+  return `${lead}, so it should come out in ${unitsPerTime(stockUnits, time)}.`;
 }

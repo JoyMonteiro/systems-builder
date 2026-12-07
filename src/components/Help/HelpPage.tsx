@@ -135,7 +135,7 @@ export function HelpPage({ onClose }: Props) {
           </p>
           <p>
             Other unit messages: <Msg>This must have units. Give it some.</Msg>,{' '}
-            <Msg>This flow fills or drains H, so it must come out in W·Year/m² per Year. Change the units you gave it, or the model's time units.</Msg>{' '}
+            <Msg>This flow fills or drains H, so it must come out in W/m². Change the units you gave it, or the model's time units.</Msg>{' '}
             and <Msg>Two things added or subtracted here have different units. Which ones?</Msg> Unit messages don't
             stop a run.
           </p>
