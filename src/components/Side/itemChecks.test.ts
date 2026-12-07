@@ -131,6 +131,19 @@ describe('itemChecks', () => {
     expect(flaggedIds(itemChecks(m, checkedOf(m, issues)))).toEqual(new Set(['flow-absorbed', 'flow-greenhouse_return', 'flow-emitted']));
   });
 
+  test('an attached-stock unit note offers to show the time units; other notes do not', () => {
+    const m = energyBalance();
+    const stockNote = issue(
+      'absorbed',
+      "units warning in model 'main' variable 'absorbed': unit_mismatch -- expected units 'watt/m^2' to match the units expected by the attached stock h (watt*year//m^2)",
+      'warning',
+    );
+    const [note] = notesOf(m, checkedOf(m, [stockNote]), 'flow-absorbed');
+    expect(note.showTimeUnits).toBe(true);
+    expect(note.text).toContain("Change the units you gave it, or the model's time units.");
+    expect(notesOf(m, checkedOf(m, [cubed]), 'flow-emitted')[0].showTimeUnits).toBeUndefined();
+  });
+
   test('two items sharing a name: no engine notes at all until the names differ', () => {
     const m = energyBalance({ emitted: 'sigma*(H/C)^3' });
     m.parameters[5].name = 'C';

@@ -1,56 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ModelEngine } from '../../core/engine';
-import { type SbModel, type SimSpec, sameIgnoringLayout } from '../../core/model';
+import { type SbModel, sameIgnoringLayout } from '../../core/model';
 import { runBlockers } from '../../core/runnable';
 import { formatUnits } from '../../core/units';
-import { useModelStore } from '../../store/modelStore';
 import { type RunSnapshot, stockSignature } from './chartSpec';
 import { COLOURS } from './colours';
 import { RunChart } from './RunChart';
 import { finalValues } from './finalValues';
 import { runFailure } from './runFailure';
 
-/** A number field that writes to the store only when its text is a finite number, so "", "-" or "0." mid-edit never writes NaN. */
-function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
-  const [text, setText] = useState(String(value));
-  const [seen, setSeen] = useState(value);
-  if (value !== seen) {
-    // Changed outside this field (undo, import): show it.
-    setSeen(value);
-    if (Number(text) !== value) setText(String(value));
-  }
-  return (
-    <label className="flex items-center gap-1">
-      {label}
-      <input
-        className="w-20 rounded border px-1"
-        inputMode="decimal"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          const t = e.target.value.trim();
-          const v = Number(t);
-          if (t !== '' && Number.isFinite(v)) {
-            setSeen(v);
-            onChange(v);
-          }
-        }}
-        onBlur={() => setText(String(value))}
-      />
-    </label>
-  );
-}
-
 interface Props {
   model: SbModel;
   engine: ModelEngine | null;
   engineFailed: boolean;
+  /** Show the model's time settings in the inspector. */
+  onShowModel(): void;
 }
 
-/** Sim specs, the Run button, the chart and the final values. Mount with key={model.id}: runs belong to one model. */
-export function RunPanel({ model, engine, engineFailed }: Props) {
-  const setSim = useModelStore((s) => s.setSim);
-  const sim = (patch: Partial<SimSpec>) => setSim(patch);
+/** The time settings (read-only), the Run button, the chart and the final values. Mount with key={model.id}: runs belong to one model. */
+export function RunPanel({ model, engine, engineFailed, onShowModel }: Props) {
   const blockers = useMemo(() => runBlockers(model), [model]);
   const [run, setRun] = useState<RunSnapshot | null>(null);
   const [previous, setPrevious] = useState<RunSnapshot | null>(null);
@@ -100,17 +68,13 @@ export function RunPanel({ model, engine, engineFailed }: Props) {
   return (
     <div className="flex h-full flex-col gap-2 p-2 text-sm">
       <div className="flex flex-wrap items-center gap-3">
-        <NumberField label="Start" value={model.sim.start} onChange={(v) => sim({ start: v })} />
-        <NumberField label="Stop" value={model.sim.stop} onChange={(v) => sim({ stop: v })} />
-        <NumberField label="Time step" value={model.sim.dt} onChange={(v) => sim({ dt: v })} />
-        <label className="flex items-center gap-1">
-          Time units
-          <input
-            className="w-24 rounded border px-1"
-            value={model.sim.timeUnits}
-            onChange={(e) => sim({ timeUnits: e.target.value })}
-          />
-        </label>
+        <span className="text-slate-700">
+          Time {model.sim.start} to {model.sim.stop} {model.sim.timeUnits.trim() || '(no time unit)'}, step{' '}
+          {model.sim.dt}
+        </span>
+        <button type="button" className="text-blue-700 underline" onClick={onShowModel}>
+          Change
+        </button>
         <button
           className="rounded bg-blue-600 px-3 py-1 text-white disabled:bg-slate-300"
           disabled={!canRun}

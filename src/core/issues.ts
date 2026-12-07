@@ -128,7 +128,7 @@ export function studentMessage(issue: EngineIssue, m: SbModel): { text: string; 
         text:
           units === '' || time === ''
             ? `This flow fills or drains ${name}. Check the units you gave it.`
-            : `This flow fills or drains ${name}, so it must come out in ${formatUnits(units)} per ${formatUnits(time)}. Check the units you gave it.`,
+            : `This flow fills or drains ${name}, so it must come out in ${formatUnits(units)} per ${formatUnits(time)}. Change the units you gave it, or the model's time units.`,
       };
     }
     case 'units-operands':

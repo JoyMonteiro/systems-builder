@@ -112,6 +112,11 @@ export function HelpPage({ onClose }: Props) {
             <Code>H</Code> (in <Code>W*Year/m^2</Code>) comes out in <Code>W/m^2</Code>.
           </p>
           <p>
+            The time unit belongs to the model. Click empty canvas to see the model's settings in the side panel:
+            time units (Year, Day, <Code>s</Code>, …), start, stop and time step. A flow's panel shows what its units
+            should be and has a link to change the time units.
+          </p>
+          <p>
             A number that has units (200 K, 280 K) is a fixed parameter with those units, not a bare number in an
             equation.
           </p>
@@ -130,7 +135,7 @@ export function HelpPage({ onClose }: Props) {
           </p>
           <p>
             Other unit messages: <Msg>This must have units. Give it some.</Msg>,{' '}
-            <Msg>This flow fills or drains H, so it must come out in W·Year/m² per Year. Check the units you gave it.</Msg>{' '}
+            <Msg>This flow fills or drains H, so it must come out in W·Year/m² per Year. Change the units you gave it, or the model's time units.</Msg>{' '}
             and <Msg>Two things added or subtracted here have different units. Which ones?</Msg> Unit messages don't
             stop a run.
           </p>

@@ -25,6 +25,12 @@ export default function App() {
   const update = useModelStore((s) => s.update);
   const setLinkPolarity = useModelStore((s) => s.setLinkPolarity);
   const addLink = useModelStore((s) => s.addLink);
+  const setSim = useModelStore((s) => s.setSim);
+  const [focusTimeUnits, setFocusTimeUnits] = useState(0);
+  const showModel = () => {
+    setSelectedId(null);
+    setFocusTimeUnits((n) => n + 1);
+  };
   const models = useModelStore((s) => s.models);
   const newModel = useModelStore((s) => s.newModel);
   const selectModel = useModelStore((s) => s.selectModel);
@@ -173,7 +179,7 @@ export default function App() {
           </div>
           {hydrated && model && (
             <section className="h-80 shrink-0 border-t">
-              <RunPanel key={model.id} model={model} engine={engine} engineFailed={engineFailed} />
+              <RunPanel key={model.id} model={model} engine={engine} engineFailed={engineFailed} onShowModel={showModel} />
             </section>
           )}
         </div>
@@ -186,6 +192,9 @@ export default function App() {
               onUpdate={(id, patch) => update(id, patch)}
               onLinkPolarity={(id, p) => setLinkPolarity(id, p)}
               onAddLink={(fromId, toId) => addLink(fromId, toId)}
+              onSim={setSim}
+              onShowModel={showModel}
+              focusTimeUnits={focusTimeUnits}
             />
             {(engineFailed || checks.failed) && (
               <p className="text-xs text-slate-500">Unit checks aren't available right now. Names and links are still checked.</p>

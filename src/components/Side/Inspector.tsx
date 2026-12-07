@@ -1,6 +1,8 @@
-import type { Flow, Parameter, Polarity, SbModel, Stock } from '../../core/model';
+import { flowUnitsHint } from '../../core/flowUnits';
+import type { Flow, Parameter, Polarity, SbModel, SimSpec, Stock } from '../../core/model';
 import { linkHasSign, nodeById } from '../../core/model';
 import { formatUnits } from '../../core/units';
+import { ModelSettings } from './ModelSettings';
 import { IssueNote } from './IssueNote';
 import type { ItemCheck } from './itemChecks';
 
@@ -12,6 +14,10 @@ interface Props {
   onUpdate(id: string, patch: Partial<Stock & Flow & Parameter>): void;
   onLinkPolarity(id: string, p: Polarity): void;
   onAddLink(fromId: string, toId: string): void;
+  onSim(patch: Partial<SimSpec>): void;
+  /** Show the model's time units (clears the selection and focuses the field). */
+  onShowModel(): void;
+  focusTimeUnits: number;
 }
 
 const input = 'w-full rounded border border-slate-300 px-2 py-1 text-sm';
@@ -25,8 +31,10 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export function Inspector({ model, selectedId, check, onUpdate, onLinkPolarity, onAddLink }: Props) {
-  if (!selectedId) return <p className="text-sm text-slate-500">Select an item on the canvas to edit it.</p>;
+export function Inspector(props: Props) {
+  const { model, selectedId, check, onUpdate, onLinkPolarity, onAddLink, onSim, onShowModel, focusTimeUnits } = props;
+  const settings = <ModelSettings model={model} onSim={onSim} focusTimeUnits={focusTimeUnits} />;
+  if (!selectedId) return settings;
 
   const link = model.links.find((l) => l.id === selectedId);
   if (link) {
@@ -58,7 +66,7 @@ export function Inspector({ model, selectedId, check, onUpdate, onLinkPolarity, 
   const flow = model.flows.find((x) => x.id === selectedId);
   const param = model.parameters.find((x) => x.id === selectedId);
   const node = stock ?? flow ?? param;
-  if (!node) return <p className="text-sm text-slate-500">Select an item on the canvas to edit it.</p>;
+  if (!node) return settings;
 
   const id = node.id;
   const notes = check?.notes ?? [];
@@ -75,6 +83,14 @@ export function Inspector({ model, selectedId, check, onUpdate, onLinkPolarity, 
           <input className={input} value={node.units} onChange={(e) => onUpdate(id, { units: e.target.value })} />
           <span className="shrink-0 text-sm text-slate-600">{formatUnits(node.units)}</span>
         </div>
+        {flow && (
+          <span className="mt-0.5 block text-xs text-slate-500">
+            {flowUnitsHint(model, flow)}{' '}
+            <button type="button" className="text-blue-700 underline" onClick={onShowModel}>
+              Time units: {model.sim.timeUnits.trim() || 'none'}. Change
+            </button>
+          </span>
+        )}
       </Field>
       {stock && (
         <Field label="Start value">
@@ -131,9 +147,11 @@ export function Inspector({ model, selectedId, check, onUpdate, onLinkPolarity, 
           text={n.text}
           detail={n.detail}
           action={
-            n.addLinkFrom === undefined
-              ? undefined
-              : { label: 'Add the link', onClick: () => onAddLink(n.addLinkFrom!, id) }
+            n.addLinkFrom !== undefined
+              ? { label: 'Add the link', onClick: () => onAddLink(n.addLinkFrom!, id) }
+              : n.showTimeUnits
+                ? { label: 'Change time units', onClick: onShowModel }
+                : undefined
           }
         />
       ))}

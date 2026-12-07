@@ -10,6 +10,8 @@ export interface Note {
   detail?: string;
   /** For "you drew no link from it": the item the missing link would start at. */
   addLinkFrom?: string;
+  /** For a flow whose units don't match its stock per time unit: offer to show the model's time units. */
+  showTimeUnits?: boolean;
 }
 
 export interface ItemCheck {
@@ -62,7 +64,9 @@ function engineNotes(m: SbModel, checked: CheckResult): Map<string, Note[]> {
     const key = `${id}\n${issue.kind}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.set(id, [...(out.get(id) ?? []), studentMessage(issue, cm)]);
+    const note: Note = studentMessage(issue, cm);
+    if (issue.kind === 'units-stock') note.showTimeUnits = true;
+    out.set(id, [...(out.get(id) ?? []), note]);
   }
   return out;
 }
