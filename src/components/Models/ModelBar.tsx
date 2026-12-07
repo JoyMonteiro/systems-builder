@@ -8,8 +8,6 @@ export interface ModelBarProps {
   currentId: string | null;
   onSelect(id: string): void;
   onNew(): void;
-  onRename(id: string, title: string): void;
-  onDelete(id: string): void;
   onExportXmile(): void;
   onExportPng(): Promise<void>;
   /** True while the diagram isn't shown (the help page is open). */
@@ -25,24 +23,14 @@ const btn = 'rounded border px-2 py-1 text-sm hover:bg-slate-100 disabled:opacit
 export function ModelBar(props: ModelBarProps) {
   const { models, currentId } = props;
   const model = models.find((m) => m.id === currentId) ?? null;
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  // Set by Esc so a blur fired while the field unmounts doesn't commit.
-  const cancelled = useRef(false);
 
   // Any successful action clears an earlier import error.
   const ok = (fn: () => void) => () => {
     setError(null);
     fn();
-  };
-
-  const commitRename = () => {
-    if (!cancelled.current && model && renaming !== null && renaming.trim() !== '')
-      props.onRename(model.id, renaming.trim());
-    setRenaming(null);
   };
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -64,80 +52,24 @@ export function ModelBar(props: ModelBarProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm font-normal">
-      {renaming !== null && model ? (
-        <input
-          aria-label="Model title"
-          className="rounded border px-2 py-1"
-          autoFocus
-          value={renaming}
-          onChange={(e) => setRenaming(e.target.value)}
-          onBlur={commitRename}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commitRename();
-            if (e.key === 'Escape') {
-              cancelled.current = true;
-              setRenaming(null);
-            }
-          }}
-        />
-      ) : (
-        <select
-          aria-label="Model"
-          className="rounded border px-2 py-1"
-          value={currentId ?? ''}
-          onChange={(e) => {
-            setConfirming(false);
-            setError(null);
-            props.onSelect(e.target.value);
-          }}
-        >
-          {models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.title}
-            </option>
-          ))}
-        </select>
-      )}
-      <button
-        className={btn}
-        onClick={ok(() => {
-          setConfirming(false);
-          props.onNew();
-        })}
-      >
-        New
-      </button>
-      <button
-        className={btn}
-        disabled={!model}
-        onClick={() => {
-          cancelled.current = false;
-          if (model) setRenaming(model.title);
+      <select
+        aria-label="Model"
+        className="rounded border px-2 py-1"
+        value={currentId ?? ''}
+        onChange={(e) => {
+          setError(null);
+          props.onSelect(e.target.value);
         }}
       >
-        Rename
+        {models.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.title}
+          </option>
+        ))}
+      </select>
+      <button className={btn} onClick={ok(props.onNew)}>
+        New
       </button>
-      {confirming && model ? (
-        <span className="flex items-center gap-1">
-          Delete '{model.title}'?
-          <button
-            className={`${btn} border-red-400 text-red-700`}
-            onClick={ok(() => {
-              setConfirming(false);
-              props.onDelete(model.id);
-            })}
-          >
-            Yes
-          </button>
-          <button className={btn} onClick={() => setConfirming(false)}>
-            No
-          </button>
-        </span>
-      ) : (
-        <button className={btn} disabled={!model} onClick={() => setConfirming(true)}>
-          Delete
-        </button>
-      )}
       <span className="mx-1 h-5 border-l" />
       <button
         className={btn}

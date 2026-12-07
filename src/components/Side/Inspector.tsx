@@ -18,6 +18,8 @@ interface Props {
   /** Show the model's time units (clears the selection and focuses the field). */
   onShowModel(): void;
   focusTimeUnits: number;
+  onRename(title: string): void;
+  onDelete(): void;
 }
 
 const input = 'w-full rounded border border-slate-300 px-2 py-1 text-sm';
@@ -33,7 +35,15 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export function Inspector(props: Props) {
   const { model, selectedId, check, onUpdate, onLinkPolarity, onAddLink, onSim, onShowModel, focusTimeUnits } = props;
-  const settings = <ModelSettings model={model} onSim={onSim} focusTimeUnits={focusTimeUnits} />;
+  const settings = (
+    <ModelSettings
+      model={model}
+      onSim={onSim}
+      focusTimeUnits={focusTimeUnits}
+      onRename={props.onRename}
+      onDelete={props.onDelete}
+    />
+  );
   if (!selectedId) return settings;
 
   const link = model.links.find((l) => l.id === selectedId);

@@ -117,8 +117,6 @@ export default function App() {
             currentId={currentId}
             onSelect={selectModel}
             onNew={() => selectModel(newModel())}
-            onRename={renameModel}
-            onDelete={deleteModel}
             onExportXmile={exportXmile}
             onExportPng={exportPng}
             exportPngDisabled={showHelp}
@@ -195,6 +193,8 @@ export default function App() {
               onSim={setSim}
               onShowModel={showModel}
               focusTimeUnits={focusTimeUnits}
+              onRename={(title) => renameModel(model.id, title)}
+              onDelete={() => deleteModel(model.id)}
             />
             {(engineFailed || checks.failed) && (
               <p className="text-xs text-slate-500">Unit checks aren't available right now. Names and links are still checked.</p>
