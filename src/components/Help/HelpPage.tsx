@@ -141,7 +141,8 @@ export function HelpPage({ onClose }: Props) {
             <Msg>This equation uses albedo, but you drew no link from it.</Msg>,{' '}
             <Msg>absorbed is a flow. Equations use stocks and parameters, not flows.</Msg>,{' '}
             <Msg>You drew a link from albedo, but the equation doesn't use it.</Msg> and{' '}
-            <Msg>A fixed parameter is a single number.</Msg>
+            <Msg>A fixed parameter is a single number.</Msg>{' '}
+            Under a missing link, <strong>Add the link</strong> draws it for you.
           </p>
           <p>
             Messages about equations: <Msg>This equation can't be read. Check for a missing bracket or operator.</Msg>{' '}

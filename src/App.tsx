@@ -24,6 +24,7 @@ export default function App() {
   const model = useModelStore(current);
   const update = useModelStore((s) => s.update);
   const setLinkPolarity = useModelStore((s) => s.setLinkPolarity);
+  const addLink = useModelStore((s) => s.addLink);
   const models = useModelStore((s) => s.models);
   const newModel = useModelStore((s) => s.newModel);
   const selectModel = useModelStore((s) => s.selectModel);
@@ -184,6 +185,7 @@ export default function App() {
               check={selectedId ? byItem.get(selectedId) : undefined}
               onUpdate={(id, patch) => update(id, patch)}
               onLinkPolarity={(id, p) => setLinkPolarity(id, p)}
+              onAddLink={(fromId, toId) => addLink(fromId, toId)}
             />
             {(engineFailed || checks.failed) && (
               <p className="text-xs text-slate-500">Unit checks aren't available right now. Names and links are still checked.</p>

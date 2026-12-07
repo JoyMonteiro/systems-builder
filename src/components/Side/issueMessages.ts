@@ -13,13 +13,20 @@ export const MSG = {
   fixedNotNumber: 'A fixed parameter is a single number.',
 };
 
+/** A week-1 message; a missing link also names where the link would start, so the note can offer to draw it. */
+export interface WeekOneNote {
+  text: string;
+  addLinkFrom?: string;
+}
+
 /**
- * Week-1 messages (names, then references) for every item that has any, each list in display order.
- * Empty equations give no message.
+ * Week-1 notes (names, then references) for every item that has any, each list in display order.
+ * Empty equations give no note.
  */
-export function weekOneMessages(m: SbModel): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  const add = (id: string, text: string) => out.set(id, [...(out.get(id) ?? []), text]);
+export function weekOneNotes(m: SbModel): Map<string, WeekOneNote[]> {
+  const out = new Map<string, WeekOneNote[]>();
+  const add = (id: string, text: string, addLinkFrom?: string) =>
+    out.set(id, [...(out.get(id) ?? []), addLinkFrom === undefined ? { text } : { text, addLinkFrom }]);
   for (const n of nameIssues(m)) {
     for (const id of n.ids) add(id, n.kind === 'duplicate' ? MSG.duplicate : MSG.empty);
   }
@@ -30,7 +37,8 @@ export function weekOneMessages(m: SbModel): Map<string, string[]> {
         add(r.targetId, MSG.unknown(r.name));
         break;
       case 'unlinked-reference':
-        add(r.targetId, MSG.unlinked(nameOf(r.fromId)));
+        // A relationship naming itself can't be fixed by a link.
+        add(r.targetId, MSG.unlinked(nameOf(r.fromId)), r.fromId === r.targetId ? undefined : r.fromId);
         break;
       case 'flow-reference':
         add(r.targetId, MSG.flowReference(nameOf(r.flowId)));
@@ -48,6 +56,11 @@ export function weekOneMessages(m: SbModel): Map<string, string[]> {
     }
   }
   return out;
+}
+
+/** Week-1 messages (the notes' text) for every item that has any, each list in display order. */
+export function weekOneMessages(m: SbModel): Map<string, string[]> {
+  return new Map([...weekOneNotes(m)].map(([id, notes]) => [id, notes.map((n) => n.text)]));
 }
 
 /** Week-1 messages for one item, in display order. Empty equations give no message. */

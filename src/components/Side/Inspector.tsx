@@ -11,6 +11,7 @@ interface Props {
   check?: ItemCheck;
   onUpdate(id: string, patch: Partial<Stock & Flow & Parameter>): void;
   onLinkPolarity(id: string, p: Polarity): void;
+  onAddLink(fromId: string, toId: string): void;
 }
 
 const input = 'w-full rounded border border-slate-300 px-2 py-1 text-sm';
@@ -24,7 +25,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export function Inspector({ model, selectedId, check, onUpdate, onLinkPolarity }: Props) {
+export function Inspector({ model, selectedId, check, onUpdate, onLinkPolarity, onAddLink }: Props) {
   if (!selectedId) return <p className="text-sm text-slate-500">Select an item on the canvas to edit it.</p>;
 
   const link = model.links.find((l) => l.id === selectedId);
@@ -125,7 +126,16 @@ export function Inspector({ model, selectedId, check, onUpdate, onLinkPolarity }
       )}
       {notes.map((n, i) => (
         // Keyed by item and message, so a note opened for one item (or for an earlier "came to") starts closed.
-        <IssueNote key={`${id}:${i}:${n.text}:${n.detail ?? ''}`} text={n.text} detail={n.detail} />
+        <IssueNote
+          key={`${id}:${i}:${n.text}:${n.detail ?? ''}`}
+          text={n.text}
+          detail={n.detail}
+          action={
+            n.addLinkFrom === undefined
+              ? undefined
+              : { label: 'Add the link', onClick: () => onAddLink(n.addLinkFrom!, id) }
+          }
+        />
       ))}
     </section>
   );

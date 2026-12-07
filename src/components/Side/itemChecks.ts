@@ -2,12 +2,14 @@ import { type EngineIssue, isEmptyEquation, itemForEngineName, studentMessage } 
 import type { SbModel } from '../../core/model';
 import { nameIssues } from '../../core/names';
 import { referenceIssues } from '../../core/references';
-import { weekOneMessages } from './issueMessages';
+import { weekOneNotes } from './issueMessages';
 
 export interface Note {
   text: string;
   /** Shown only after a deliberate click (what a unit check came to). */
   detail?: string;
+  /** For "you drew no link from it": the item the missing link would start at. */
+  addLinkFrom?: string;
 }
 
 export interface ItemCheck {
@@ -80,7 +82,7 @@ export function itemChecks(m: SbModel, checked: CheckResult | null): Map<string,
     }
     return c;
   };
-  for (const [id, texts] of weekOneMessages(m)) at(id).notes.push(...texts.map((text) => ({ text })));
+  for (const [id, notes] of weekOneNotes(m)) at(id).notes.push(...notes);
   if (checked) for (const [id, notes] of engineNotes(m, checked)) at(id).notes.push(...notes);
   for (const r of referenceIssues(m)) if (r.kind === 'empty-equation') at(r.targetId).noEquation = true;
   for (const s of m.stocks) if (s.initial.trim() === '') at(s.id).noEquation = true;

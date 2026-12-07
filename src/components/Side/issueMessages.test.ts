@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyModel, type SbModel } from '../../core/model';
-import { hasEmptyEquation, issuesFor } from './issueMessages';
+import { hasEmptyEquation, issuesFor, weekOneNotes } from './issueMessages';
 
 const pos = { x: 0, y: 0 };
 function base(): SbModel {
@@ -66,5 +66,25 @@ describe('issuesFor', () => {
     m.links = [];
     expect(issuesFor(m, 'f')).toEqual([]);
     expect(hasEmptyEquation(m, 'f')).toBe(true);
+  });
+});
+
+describe('weekOneNotes', () => {
+  it('a missing link names where it would start', () => {
+    const m = base();
+    m.flows[0].equation = 'albedo * beta';
+    expect(weekOneNotes(m).get('f')).toEqual([
+      { text: 'This equation uses beta, but you drew no link from it.', addLinkFrom: 'b' },
+    ]);
+  });
+  it('a relationship naming itself offers no link', () => {
+    const m = base();
+    m.parameters.push({ id: 'r', name: 'rho', units: '', kind: 'relationship', equation: 'rho + 1', position: pos });
+    expect(weekOneNotes(m).get('r')).toEqual([{ text: 'This equation uses rho, but you drew no link from it.' }]);
+  });
+  it('other notes carry no link', () => {
+    const m = base();
+    m.flows[0].equation = 'albedo * gamma';
+    expect(weekOneNotes(m).get('f')?.[0].addLinkFrom).toBeUndefined();
   });
 });
